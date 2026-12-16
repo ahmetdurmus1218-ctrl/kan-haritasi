@@ -176,7 +176,11 @@ with sync_playwright() as p:
     upload(page, "vitamin-mineral.pdf")
     page.goto(URL + "#/sonuc/ferritin")
     page.get_by_role("heading", name="Ferritin", exact=True).first.wait_for()
-    check("8,2" in page.locator("body").inner_text(), "Ferritin 8,2")
+    # The catalog heading can render before the encrypted report has been read.
+    page.get_by_role("heading", name="Raporda ne farklı?", exact=True).wait_for()
+    page.locator("main").get_by_text("8,2", exact=True).first.wait_for()
+    page.locator("main").get_by_text("Kaynak satırı · Ferritin · 8,2 ng/mL", exact=False).first.wait_for()
+    check(True, "Ferritin 8,2 ng/mL ve kaynak satırı")
     page.screenshot(path=SHOTS / "ferritin.png")
     upload(page, "sentetik-kan-tahlili.pdf")
     page.goto(URL + "#/sonuc/b12")
