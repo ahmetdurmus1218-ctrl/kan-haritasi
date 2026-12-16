@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: private-62-${{ github.ref }}
+  group: private-63-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -91,7 +91,7 @@ jobs:
       - name: APK'yı adlandır
         id: name
         run: |
-          VERSION="1.0.62"
+          VERSION="1.0.63"
           mkdir -p out
           cp apps/android/app/build/outputs/apk/release/*.apk "out/KanHaritasi-${VERSION}.apk"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -101,13 +101,13 @@ jobs:
           cp perms.txt out/
       - uses: actions/upload-artifact@v4
         with:
-          name: KanHaritasi-1.0.62
+          name: KanHaritasi-1.0.63
           path: out/
           retention-days: 14
 
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -123,10 +123,11 @@ jobs:
         if: always()
       - if: always()
         run: |
-          pip install playwright
+          pip install playwright reportlab
           python -m playwright install chromium
           pnpm preview &
           sleep 5
+          python tests/e2e/working.py
           python tests/e2e/tours.py
           python tests/e2e/simple.py
           python tests/e2e/interior.py shots

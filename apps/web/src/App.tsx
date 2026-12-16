@@ -1,3 +1,5 @@
+import {useEffect as useLinkEffect,useState as useLinkState} from 'react'
+import type {Link} from './explore/reportReference'
 import { VaultProvider, useVault } from './state/VaultContext';
 import { useRoute } from './state/router';
 import { SetupScreen, UnlockScreen } from './screens/AuthScreens';
@@ -55,6 +57,14 @@ function Gate() {
   const { status } = useVault();
   const [route, navigate] = useRoute();
 
+  const [link,setLink]=useLinkState<Link>()
+  useLinkEffect(()=>{
+    if(status.kind!=='unlocked'){setLink(undefined);return}
+    const receive=(event:Event)=>setLink((event as CustomEvent<Link>).detail)
+    window.addEventListener('kh-reference',receive)
+    return ()=>window.removeEventListener('kh-reference',receive)
+  },[status.kind])
+  useLinkEffect(()=>{if(route.name!=='atlas'||!route.id)setLink(undefined)},[route])
   switch (status.kind) {
     case 'loading':
       return (
@@ -78,7 +88,7 @@ function Gate() {
           {route.name === 'home' ? (
             <Start />
           ) : route.name === 'atlas' ? (
-            <Suspense fallback={<PageFallback />}><Atlas id={route.id} step={route.step ?? 0} /></Suspense>
+            <Suspense fallback={<PageFallback />}><Atlas key={route.id} link={link?.id===route.id?link:undefined} id={route.id} step={route.step ?? 0} /></Suspense>
           ) : route.name === 'add' ? (
             <AddPage navigate={navigate} />
           ) : route.name === 'document' ? (

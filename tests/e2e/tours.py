@@ -30,6 +30,8 @@ with sync_playwright() as p:
   page.set_viewport_size({'width':[360,390,430][i%3],'height':820})
   start()
   tap(label)
+  page.locator(f'canvas[data-drawn="{key}"]').wait_for()
+  tap('Ayrıntılı eğitim turu')
   for step,button in enumerate(['','İçine gir','Nasıl çalışır?','Hücreye yaklaş']):
    t=time.monotonic()
    if button:tap(button)

@@ -1,3 +1,4 @@
+import {openReference} from '../explore/reportReference'
 import {structureById} from '@kh/catalog';
 import { useMemo, useState, type ReactNode } from 'react';
 import { CONTENT, GROUP_LABEL, MEDICAL_DISCLAIMER, type ResultStatus, formatNumber, testByKey } from '@kh/catalog';
@@ -374,7 +375,7 @@ export function ResultDetail({ testKey }: { testKey: string }) {
             <h2 className="mt-5 font-semibold">Vücutla ne bağlantısı var?</h2>
             <p className="mt-1 text-sm leading-relaxed text-fg-muted">{content?.what ?? test.nameTr}</p>
             {linked.length>0&&<p className="mt-2 text-sm">İlgili yapılar · {linked.map(x=>x.nameTr).join(', ')}</p>}
-            {target&&<button type="button" className="btn-primary mt-3 min-h-12 w-full" onClick={()=>go({name:'atlas',id:target.id})}>Vücutta göster · {target.nameTr}</button>}
+            {target&&<button type="button" className="btn-primary mt-3 min-h-12 w-full" onClick={()=>openReference({id:target.id,source:'Tahlil sonucu',line:[latest.rawName,latest.valueText||formatNumber(latest.value,12),latest.unit,'· Referans',latest.refText||'belirtilmemiş'].join(' ')})}>Vücutta göster · {target.nameTr}</button>}
             <div className="mt-3 rounded-xl bg-accent/10 p-3 text-sm">
               <strong>{needsVerification(latest) ? 'Okumayı doğrula' : 'Şimdi neyi kontrol edebilirsin?'}</strong>
               <p>Belgedeki sayı, birim ve aralığı karşılaştır. Organ bağlantıları tek başına hasar göstermez.</p>

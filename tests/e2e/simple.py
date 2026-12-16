@@ -2,7 +2,7 @@ import os,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[2]
-out=root.parent/'proof'
+out=root.parent/'proof63'
 out.mkdir(exist_ok=True)
 url=os.environ.get('KH_URL','http://localhost:4173/')
 old='--old' in sys.argv
@@ -49,6 +49,9 @@ with sync_playwright() as p:
   photo('result'+str(w))
   assert '8,2' in page.locator('main').inner_text()
  tap('Vücutta göster · Karaciğer')
+ page.locator('canvas[data-drawn=liver]').wait_for()
+ assert '8,2' in page.locator('main').inner_text()
+ tap('Ayrıntılı eğitim turu')
  drawn('liver',0)
  for i,name in enumerate(['İçine gir','Nasıl çalışır?','Hücreye yaklaş'],1):
   tap(name)
@@ -61,6 +64,7 @@ with sync_playwright() as p:
  for idx,(label,key) in enumerate([('Kalp','heart'),('Akciğerler','lungs'),('Böbrekler','kidneys'),('Yumurtalıklar','ovaries'),('Kulak','ear')]):
   page.set_viewport_size({'width':[360,390,430][idx%3],'height':820})
   tap(label)
+  tap('Ayrıntılı eğitim turu')
   drawn(key,0)
   for i,name in enumerate(['İçine gir','Nasıl çalışır?','Hücreye yaklaş'],1):
    tap(name)
@@ -70,6 +74,7 @@ with sync_playwright() as p:
  tap('Ana Ekran')
  tap('Vücudu keşfet')
  tap('Kalp')
+ tap('Ayrıntılı eğitim turu')
  tap('İçine gir')
  drawn('heart',1)
  tap('‹ Geri')

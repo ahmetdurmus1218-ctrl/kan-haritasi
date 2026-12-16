@@ -1,3 +1,4 @@
+import {reference,openReference} from '../explore/reportReference'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type DicomInfo, burnedInRisk, parseDicom, scanDicomPixels } from '@kh/ingest';
 import { type Bytes, DOC_CATEGORIES, type DocCategory, type FileInfo } from '@kh/vault';
@@ -257,6 +258,7 @@ export function ImagingPanel({ info, bytes, seriesIds, onInfoChange }: { info: F
     return linked ? reportFindingsFrom(linked.findings, { documentId: linked.head.id }) : [];
   }, [findings, related, info.id, note?.method]);
   const abnormal = measures.filter(isAbnormal);
+  const refLink=hasReport&&note?reference(note.text):undefined;
   const spacing = Boolean(dicom?.pixelSpacing);
   const canRead = info.kind === 'pdf' || info.kind === 'jpeg' || info.kind === 'png';
 
@@ -278,6 +280,7 @@ export function ImagingPanel({ info, bytes, seriesIds, onInfoChange }: { info: F
         </div>
 
 
+        {refLink&&<section className="surface p-3 text-sm"><p className="break-words">{refLink.line}</p><button className="btn-primary mt-2 min-h-12 w-full" onClick={()=>openReference(refLink)}>Normal işleyişi gör</button></section>}
         {dicom && seriesIds.length > 1 && note !== undefined && (dicom.modality === 'CT' || dicom.modality === 'MR') && (
           <SeriesModelPanel seriesIds={seriesIds} dicom={dicom} stored={note?.volume} pathology={note?.pathology} noteFileId={noteFileId} />
         )}
@@ -305,7 +308,7 @@ export function ImagingPanel({ info, bytes, seriesIds, onInfoChange }: { info: F
         <div className="space-y-2">
           <button
             type="button"
-            className={`${hasImage && isImaging(category) ? 'btn-ghost' : 'btn-primary'} w-full justify-center`}
+            className={`${refLink || (hasImage && isImaging(category)) ? 'btn-ghost' : 'btn-primary'} w-full justify-center`}
             onClick={() => (region?.structure ? go({ name: 'body', structure: region.structure }) : setPickRegion((v) => !v))}
           >
             <BodyIcon size={16} /> {region?.structure ? `Vücutta göster · ${region.label}` : 'Vücutta göster'}
