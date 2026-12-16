@@ -25,7 +25,7 @@ export function ImagesPage() {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">Görüntüler</h1>
-          <p className="mt-1 text-sm text-fg-muted">MR, BT, röntgen, ultrason, EKG, patoloji… Görüntü ve rapor ayrı kaynaklar olarak gösterilir.</p>
+          <p className="mt-1 text-sm text-fg-muted"><strong>Kesit</strong> yüklenen görüntünün piksellerini gösterir. <strong>3B hacim</strong> uygun bir DICOM serisinin kesitlerinden oluşur. <strong>Model çıktısı</strong> yalnızca desteklenen bir model başarıyla çalıştıysa vardır. Tek fotoğraftan kişisel 3B organ veya lezyon çıkarılmaz. Atlas yalnızca yaklaşık konumu gösterir.</p>
         </div>
         <button type="button" className="btn-primary" onClick={() => go({ name: 'add' })}>
           <PlusIcon size={16} /> Görüntü ekle

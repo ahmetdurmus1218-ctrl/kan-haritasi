@@ -74,7 +74,7 @@ export function EvidencePanel({ test, point, critical, measured }: { test: LabTe
               <EvidenceBadge level="measured" />
               <span className="tabular-nums">
                 {r.qualifier ?? ''}
-                {formatNumber(value, test.decimals)} {unit}
+                {formatNumber(value, 12)} {unit}
               </span>
             </p>
           ) : (
@@ -162,7 +162,7 @@ export function EvidencePanel({ test, point, critical, measured }: { test: LabTe
           {r && value !== null ? (
             <p>
               {formatDate(point!.date)} tarihinde {test.nameTr} {r.qualifier ?? ''}
-              {formatNumber(value, test.decimals)} {unit} ölçüldü; bu değer {STATUS_TR[status]}
+              {formatNumber(value, 12)} {unit} ölçüldü; bu değer {STATUS_TR[status]}
               {status !== 'unknown' ? ` (${REF_TR[r.refSource]})` : ''}. Kesin olan yalnızca budur.
             </p>
           ) : (

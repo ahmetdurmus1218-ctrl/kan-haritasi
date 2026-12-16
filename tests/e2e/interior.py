@@ -125,6 +125,24 @@ with sync_playwright() as p:
     check(all(norm(x) in norm(crumb) for x in ["Sindirim", "İnce bağırsak", "İleum", "İçerisi"]), f"42: breadcrumb ({crumb!r})")
 
     # Kalın bağırsak: villus yok; karaciğer: lümen yok; kalp: kan yolu
+    def verify_mesh(kind):
+        page.evaluate("document.querySelectorAll('canvas').forEach(c => delete c.dataset.khDraw)")
+        page.wait_for_selector(f'canvas[data-kh-draw="{kind}"]', timeout=15000)
+        check(True, f"WebGL çizdi: {kind}")
+
+    a = goto_interior(page, URL, "large-intestine")
+    for stage in ("lumen", "contents", "motion"):
+        if stage != "lumen":
+            a = action(page, "forward")
+        check(a.get("scene") == "ic:large-intestine" and a.get("stage") == stage, f"Kolon {stage}")
+        verify_mesh("haustra")
+        page.screenshot(path=SHOTS / f"colon-{stage}.png")
+    a = action(page, "wall")
+    check(a.get("scene") == "ic:large-intestine:duvar", "Kolon duvarı")
+    verify_mesh("wall")
+    for step, mesh in [(3, "duct"), (4, "islet")]:
+        goto_interior(page, URL, "pancreas", step)
+        verify_mesh(mesh)
     a = goto_interior(page, URL, "large-intestine")
     seen = [a.get("stage")]
     for _ in range(6):
@@ -156,6 +174,10 @@ with sync_playwright() as p:
 
     # ------------------------------------------------------------------ 50: B12 (iki gerçek ölçüm)
     upload(page, "vitamin-mineral.pdf")
+    page.goto(URL + "#/sonuc/ferritin")
+    page.get_by_role("heading", name="Ferritin", exact=True).first.wait_for()
+    check("8,2" in page.locator("body").inner_text(), "Ferritin 8,2")
+    page.screenshot(path=SHOTS / "ferritin.png")
     upload(page, "sentetik-kan-tahlili.pdf")
     page.goto(URL + "#/sonuc/b12")
     page.get_by_test_id("result-physiology").wait_for()

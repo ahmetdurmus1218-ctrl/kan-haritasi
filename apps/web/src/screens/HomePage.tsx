@@ -468,7 +468,12 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
   return (
     <div className="kh-home space-y-3 px-3 pb-6 pt-1" data-testid="home" data-layout="mobile">
       <h1 className="sr-only">Vücudum nasıl?</h1>
-      <div ref={stageRef} className="relative h-[62vh] min-h-[400px] max-h-[640px] scroll-mt-2">
+      <nav aria-label="Hızlı işlemler" className="grid grid-cols-2 gap-2 text-center text-sm font-semibold">
+        <a className="kh-cta col-span-2 min-h-12" href={hrefFor({ name: 'add' })}><UploadIcon size={19} /> Sonuç yükle</a>
+        <a className="surface grid min-h-12 place-items-center p-2" href={hrefFor({ name: 'results' })}>Sonuçlarım</a>
+        <a className="surface grid min-h-12 place-items-center p-2" href={hrefFor({ name: 'body' })}>Vücudu keşfet</a>
+      </nav>
+      <div ref={stageRef} className="relative h-[50vh] min-h-[400px] max-h-[640px] scroll-mt-2">
         <div className="absolute left-0 top-1/2 z-10 -translate-y-1/2">
           <ModeList mode={mode} onMode={setMode} />
         </div>
@@ -488,7 +493,6 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
       {organsPanel}
       <SummaryPanel items={items} headline={headline} />
       <SystemsPanel compact />
-      {!showUploader && uploadCta}
       <p className="flex items-center justify-center gap-1.5 pt-1 text-center text-xs text-fg-faint">
         <BrainIcon size={13} /> Veriler yalnızca bu cihazda, şifreli durur. Kan Haritası tanı koymaz.
       </p>

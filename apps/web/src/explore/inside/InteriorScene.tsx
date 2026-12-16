@@ -60,6 +60,7 @@ export type Leaving = 'in' | 'out' | null;
 export type Entry = 'outside' | 'deeper';
 
 export interface InteriorWorldProps {
+  pancreaticStage?: string;
   spec: SceneSpec;
   focus: SceneFocus;
   /** 0–1: iç dünyada ne kadar ilerlendi (İlerle → kamera lümende ileri gider). */
@@ -244,9 +245,13 @@ function radiusAt(sp: LumenSpec, s: number, th: number, t: number, motion: numbe
     case 'folds':
       r *= 1 - 0.11 * Math.pow(Math.abs(Math.sin(s * L * 2.6)), 8);
       break;
-    case 'haustra':
-      r *= 1 + 0.1 * Math.pow(Math.abs(Math.sin(s * L * 1.1)), 2) - 0.16 * Math.pow(Math.abs(Math.cos(s * L * 1.1)), 14);
+    case 'haustra': {
+      const phase = s * L * 1.16 + 0.46 * Math.cos(th * 2 + s * 11) + 0.24 * Math.sin(th * 3 - s * 9);
+      const fold = Math.pow(Math.cos(phase), 10);
+      r *= 1.07 + 0.07 * Math.cos(3 * th + s * 6) - fold * (0.21 + 0.12 * Math.sin(th + s * 24))
+        + 0.014 * Math.cos(8 * th + 85 * s);
       break;
+    }
     case 'rugae':
       r *= 1 - 0.1 * Math.pow(Math.abs(Math.sin(th * 7 + s * 5)), 6);
       break;
@@ -306,9 +311,19 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
       }
     g.setAttribute('position', new BufferAttribute(pos, 3));
     g.setIndex(idx);
+    if (sp.lining === 'haustra') {
+      const tint = new BufferAttribute(new Float32Array(pos.length), 3);
+      for (let i = 0; i <= TUBULAR; i++) for (let j = 0; j <= RADIAL; j++) {
+        const t = j * Math.PI * 2 / RADIAL;
+        const vessel = Math.pow(Math.cos(t * 5 + 1.8 * Math.sin(i * 0.14 + t * 2)), 16);
+        const v = 0.92 + 0.08 * Math.sin(i * 0.67 + t * 4);
+        tint.setXYZ(i * (RADIAL + 1) + j, v, v - vessel * 0.28, v - vessel * 0.22);
+      }
+      g.setAttribute('color', tint);
+    }
     return g;
-  }, [curve]);
-  const wallMat = useDisposable(() => new MeshStandardMaterial({ color: new Color(sp.color), roughness: 0.55, metalness: 0, side: DoubleSide }), [sp.color]);
+  }, [curve, sp.lining]);
+  const wallMat = useDisposable(() => new MeshStandardMaterial({ color: new Color(sp.color), vertexColors: sp.lining === 'haustra', roughness: sp.lining === 'haustra' ? 0.32 : 0.55, metalness: 0, side: DoubleSide }), [sp.color, sp.lining]);
 
   const cfg = CONTENT[sp.content] ?? CONTENT.none!;
   const n = sp.content === 'none' ? 0 : sp.content === 'bolus' ? 14 : Math.round(30 + 170 * mode.content);
@@ -469,7 +484,7 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
 
   return (
     <group>
-      <mesh geometry={wall} material={wallMat} />
+      <mesh geometry={wall} material={wallMat} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = sp.lining; }} />
       {liningN > 0 && <instancedMesh ref={lRef} args={[lGeo, lMat, liningN]} frustumCulled={false} />}
       {n > 0 && <instancedMesh ref={pRef} args={[pGeo, pMat, particles.length]} frustumCulled={false} />}
       <instancedMesh ref={eRef} args={[eGeo, eMat, extraN]} frustumCulled={false} />
@@ -516,7 +531,7 @@ function WallSection({ layers, highlight, time }: { layers: Array<{ id: string; 
   return (
     <group ref={group} rotation={[0, -0.5, 0]} position={[0, -0.3, -3.2]}>
       {geos.map((g, i) => (
-        <mesh key={i} geometry={g} position={[0, 0, -0.8]}>
+        <mesh key={i} geometry={g} position={[0, 0, -0.8]} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = 'wall'; }}>
           <meshStandardMaterial color={LAYER_COLORS[(i + 1) % LAYER_COLORS.length]} roughness={0.6} emissive={highlight === i + offset ? '#ffd27a' : '#000000'} emissiveIntensity={highlight === i + offset ? 0.55 : 0} side={DoubleSide} />
         </mesh>
       ))}
@@ -854,10 +869,67 @@ function PathwayView({ signal, color, focus, stations, time }: { signal: 'sound'
 
 /* ================================================================== KÖK */
 
-function Scene({ spec, focus, progress, wall, mode, layers, highlightLayer, stations, playing, reducedMotion }: InteriorWorldProps) {
+/** Eğitim şeması. Salgı kanalı ve kılcal dolaşım ayrı yollar izler. */
+function PancreaticUnit({ stage, time }: { stage: string; time: { current: number } }) {
+  const endocrine = stage === 'blood' || stage === 'endocrine';
+  const path = useMemo(() => new CatmullRomCurve3((endocrine
+    ? [[-1.65, 0.7], [-0.65, 0.44], [0, -0.38], [0.76, 0.24], [1.65, -0.55]]
+    : [[-1.35, 0], [-0.48, 0], [0.5, 0], [1.5, -0.1]]
+  ).map(([x,y]) => new Vector3(x, y, 0.24))), [endocrine]);
+  const cells = useMemo(() => {
+    const points: Vector3[] = [];
+    for (let i = 0; i < 48; i++) {
+      const angle = endocrine ? i * 2.4 : i * Math.PI / 4;
+      const radius = endocrine ? Math.sqrt(i / 48) : 0.26;
+      points.push(new Vector3((endocrine ? 0 : -1.1 + Math.floor(i / 16) * 0.8) + radius * Math.cos(angle),
+        (endocrine ? 0 : Math.floor(i / 8) % 2 ? 0.53 : -0.53) + radius * Math.sin(angle), 0.07 * Math.sin(i)));
+    }
+    return points;
+  }, [endocrine]);
+  const tissue = useRef<InstancedMesh>(null);
+  const stream = useRef<InstancedMesh>(null);
+  useFitted(new Vector3(), 1.84, new Vector3(0, 0.24, 1), stage);
+  useFrame(() => {
+    const group = tissue.current, dots = stream.current;
+    if (!group || !dots) return;
+    cells.forEach((p, i) => {
+      TMP.position.copy(p);
+      TMP.rotation.set(0, 0, i * 2.4);
+      TMP.scale.set(0.143, 0.169, 0.15);
+      TMP.updateMatrix();
+      group.setMatrixAt(i, TMP.matrix);
+    });
+    group.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < 12; i++) {
+      path.getPointAt((time.current * 0.19 + i / 12) % 1, TMP.position);
+      TMP.scale.setScalar(0.05);
+      TMP.updateMatrix();
+      dots.setMatrixAt(i, TMP.matrix);
+    }
+    dots.instanceMatrix.needsUpdate = true;
+  });
+  return <group>
+    <instancedMesh ref={tissue} args={[undefined, undefined, 48]}>
+      <sphereGeometry args={[1, 16, 12]} /><meshStandardMaterial color={endocrine ? '#9cd5d3' : '#ea9b77'} roughness={0.42} />
+    </instancedMesh>
+    {!endocrine && [-1.1,-0.3,0.5].map(x => <mesh key={x} position={[x,0,0.24]}>
+      <cylinderGeometry args={[0.047,0.047,1.06,12]} /><meshStandardMaterial color="#f5c383" />
+    </mesh>)}
+    <mesh onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = endocrine ? 'islet' : 'duct'; }}>
+      <tubeGeometry args={[path,64,0.092,12,false]} />
+      <meshStandardMaterial transparent opacity={0.52} depthWrite={false} color={endocrine ? '#d34961' : '#f5c383'} />
+    </mesh>
+    <instancedMesh ref={stream} args={[undefined, undefined, 12]}>
+      <sphereGeometry args={[1,10,8]} /><meshBasicMaterial color={endocrine ? '#ff8192' : '#ffdf75'} />
+    </instancedMesh>
+  </group>;
+}
+
+function Scene({ pancreaticStage, spec, focus, progress, wall, mode, layers, highlightLayer, stations, playing, reducedMotion }: InteriorWorldProps) {
   const time = useClock(playing, reducedMotion);
   const m = mode ?? DEFAULT_MODE;
   if (wall && layers?.length) return <WallSection layers={layers} highlight={highlightLayer} time={time} />;
+  if (pancreaticStage && spec.kind === 'parenchyma') return <PancreaticUnit stage={pancreaticStage} time={time} />;
   switch (spec.kind) {
     case 'lumen':
       return <LumenView sp={spec} focus={focus} mode={m} time={time} progress={progress} />;

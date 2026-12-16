@@ -500,7 +500,7 @@ export const TESTS: readonly LabTestDef[] = [
     aliases: ['Ferritin', 'Ferritin (serum)'],
     unit: 'ng/mL', conversions: { 'ng/ml': [1], 'pmol/l': [1 / 2.247] },
     ranges: [{ sex: 'female', min: 13, max: 150 }, { sex: 'male', min: 30, max: 400 }],
-    plausible: [0.5, 100000], decimals: 0, processes: ['iron-metabolism', 'inflammation'], structures: ['liver', 'spleen', 'bones'], systems: ['hematologic', 'digestive'],
+    plausible: [0.5, 100000], decimals: 1, processes: ['iron-metabolism', 'inflammation'], structures: ['liver', 'spleen', 'bones'], systems: ['hematologic', 'digestive'],
   },
   {
     key: 'tibc', loinc: '2500-7', nameTr: 'Total demir bağlama kapasitesi', group: 'iron',

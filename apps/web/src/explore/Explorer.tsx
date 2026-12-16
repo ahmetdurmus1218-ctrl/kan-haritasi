@@ -215,7 +215,11 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   // kalınır, prosedürel sahneye geçilmez. Duvar, doku ve hücre ancak "Daha derine in" ile gelir.
   // Kesit yalnız gerçek modeli olan yapılarda (şematik çizimin — ör. paketsiz kulak, tiroid — kesiti anlamsız)
   const realStructures = useMemo(() => new Set(models.parts.map((p) => p.structure)), [models.parts]);
-  const section = !!lv && !holding && (lv.level === 'interior' || lv.level === 'region') && sectionable(interiorStructure) && rawBoxes.has(interiorStructure);
+  const dedicated = lv?.scene.kind === 'interior' && (
+    (lv.def.organId === 'large-intestine' && lv.def.interiorScene.kind === 'lumen' && lv.level === 'interior') ||
+    (lv.def.organId === 'pancreas' && lv.level === 'interior')
+  );
+  const section = !!lv && !dedicated && !holding && (lv.level === 'interior' || lv.level === 'region') && sectionable(interiorStructure) && rawBoxes.has(interiorStructure);
   // Kesit yalnız gerçek modelde; şematik çizimde (paketsiz kulak, tiroid) organ dıştan gösterilir ve paket önerilir.
   const sectionCut = section && realStructures.has(interiorStructure!);
   const sceneKey = inside ? `inside:${inside.scene}` : lv && !holding && !section ? lv.sceneKey : 'body';
@@ -1050,6 +1054,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
                   <InteriorWorld
                     key={shown}
                     spec={shownLv.def.interiorScene}
+                    pancreaticStage={shownLv.def.organId === 'pancreas' ? shownLv.stage.id : undefined}
                     focus={shownLv.scene.kind === 'interior' ? shownLv.scene.focus : 'wall'}
                     progress={shownLv.scene.kind === 'interior' ? shownLv.scene.progress : 1}
                     wall={shownLv.scene.kind === 'wall'}

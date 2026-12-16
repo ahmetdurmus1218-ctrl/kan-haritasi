@@ -202,3 +202,8 @@ describe('hormonlar ve tek organa özgü olmayan testler', () => {
     expect(byKey.alt!.nonSpecific).toBeUndefined();
   });
 });
+
+it('ferritin ölçümünün küsuratını ve birimini korur', () => {
+  for (const [n, label] of [[8.2, '8,2'], [8.25, '8,25']] as const)
+    expect(gradeResult(r('ferritin', n, 'low', 13, 150))!.headline).toContain(label + ' ng/mL');
+});

@@ -367,7 +367,7 @@ const MAX_SEV = (a: Severity, b: Severity) => (SEVERITY_WEIGHT[a] >= SEVERITY_WE
 
 function describe(test: LabTestDef, input: LabInput, g: { severity: Severity; deviation: number | null; uln: number | null; category?: string }): { headline: string; detail: string } {
   const name = test.nameTr;
-  const val = `${input.qualifier ?? ''}${f(input.value, test.decimals)} ${input.unit}`.trim();
+  const val = `${input.qualifier ?? ''}${f(input.value, 12)} ${input.unit}`.trim();
   const ref = input.refText || rangeText(input.refMin, input.refMax, test.decimals);
   const content = CONTENT[test.key];
   let where = '';

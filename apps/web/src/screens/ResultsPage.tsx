@@ -23,8 +23,8 @@ const SEV_ORDER = { marked: 0, moderate: 1, mild: 2, borderline: 3, unknown: 4, 
 
 function display(series: TestSeries) {
   const r = series.latest.result;
-  const value = r.canonicalValue ?? r.value;
-  return `${formatNumber(value, series.test.decimals)} ${r.canonicalValue !== null ? series.test.unit : r.unit}`;
+  const value = r.value;
+  return `${r.qualifier ?? ''}${formatNumber(value, 12)} ${r.unit}`;
 }
 
 function trend(series: TestSeries): '↑' | '↓' | '' {
@@ -398,15 +398,20 @@ export function ResultDetail({ testKey }: { testKey: string }) {
         </div>
         {latest && value !== null ? (
           <>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className={`text-4xl font-semibold tabular-nums ${st.direction ? st.text : STATUS_TEXT[status]}`}>{formatNumber(value, test.decimals)}</span>
-              <span className={st.direction ? st.text : 'text-fg-muted'}>{latest.canonicalValue !== null ? test.unit : latest.unit}</span>
+            <div className="mt-4 flex flex-wrap items-baseline gap-2 break-all">
+              <span className={`text-4xl font-semibold tabular-nums ${st.direction ? st.text : STATUS_TEXT[status]}`}>{latest.qualifier}{formatNumber(latest.value, 12)}</span>
+              <span className={st.direction ? st.text : 'text-fg-muted'}>{latest.unit}</span>
               {st.direction && <span className={`text-sm font-medium ${st.text}`}>{st.statusLabel}</span>}
             </div>
             <p className="mt-1 text-sm text-fg-muted">
-              {series && formatDate(series.latest.date)} · referans {latest.refText || 'yok'}
+              Kaynak · {latest.rawName} · {series && formatDate(series.latest.date)} · referans {latest.refText || 'yok'}
               {latest.refSource === 'catalog' ? ' (raporda aralık yoktu; genel yaklaşık aralık)' : ''}
             </p>
+            <div className="mt-3 rounded-xl bg-accent/10 p-3 text-sm">
+              <strong>{needsVerification(latest) ? 'Okumayı doğrula' : 'Şimdi neyi kontrol edebilirsin?'}</strong>
+              <p>Belgedeki sayı, birim ve aralığı karşılaştır. Organ bağlantıları tek başına hasar göstermez.</p>
+              {series && <button type="button" className="btn-ghost mt-1 min-h-11" onClick={() => go({ name: 'document', id: series.latest.report.fileId })}>Kaynak belgeyi aç</button>}
+            </div>
             <div className="mt-4 max-w-md">
               <RangeBar value={value} min={latest.refMin} max={latest.refMax} decimals={test.decimals} />
             </div>
@@ -501,7 +506,7 @@ export function ResultDetail({ testKey }: { testKey: string }) {
               <li key={`${p.report.id}-${p.date}`} className="flex items-center justify-between gap-3 py-2">
                 <span className="text-fg-muted">{formatDate(p.date)}</span>
                 <span className={`tabular-nums ${STATUS_TEXT[p.result.status]}`}>
-                  {formatNumber(p.result.canonicalValue ?? p.result.value, test.decimals)} {p.result.canonicalValue !== null ? test.unit : p.result.unit}
+                  {p.result.qualifier}{formatNumber(p.result.value, 12)} {p.result.unit}
                 </span>
                 <StatusPill status={p.result.status} />
                 <button type="button" className="text-xs text-fg-muted hover:text-fg" onClick={() => go({ name: 'document', id: p.report.fileId })}>
