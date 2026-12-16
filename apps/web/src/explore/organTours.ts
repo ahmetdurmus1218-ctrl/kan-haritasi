@@ -4,6 +4,46 @@ import { levelView, type LevelView } from './interiorNav';
 import type { OrganInteriorDefinition } from '@kh/analysis';
 
 export const tours = {
+ stomach:[
+ ['Mide','Yemek borusundan gelen besinler mideye dolar. Dar çıkış, onikiparmak bağırsağına açılır.'],
+ ['İç yüzey kıvrımları','Boşken belirgin olan kıvrımlar, mide doldukça açılabilir. Açık renkli halka mide çıkışını gösteriyor.'],
+ ['Karıştıran dalga','Kasılmalar içeriği çıkışa iter. Çıkış daraldığında bir kısmı geri dönerek karışır.'],
+ ['Mide bezleri','Yüzeydeki çukurlar bezlere açılır. Mukus yüzeyi korur. Bezlerdeki pembe hücreler asit salgılayan hücreleri temsil eder.']],
+ 'small-intestine':[
+ ['İnce bağırsak','Onikiparmak bağırsağı, jejunum ve ileum boyunca besinler sindirilir ve emilir.'],
+ ['Kıvrımlardan villuslara','Bağırsak duvarındaki kıvrımların üzerinde parmak benzeri villuslar uzanır. Bunlar emilim yüzeyini genişletir.'],
+ ['Bir villusun içi','Şekerler ve aminoasitler kılcal kan damarlarına geçer. Yağların önemli bir kısmı ortadaki lenf damarına katılır.'],
+ ['Fırçamsı kenar','Emici hücrelerin üst yüzündeki ince mikrovilluslar besinlerle temas alanını artırır.']],
+ gallbladder:[
+ ['Safra kesesi','Karaciğerin ürettiği safra, kesede depolanabilir. İnce kanal keseyi safra yollarına bağlar.'],
+ ['Kesenin iç yüzeyi','Ağ biçimli mukoza kıvrımları safrayla temas eder. Dar boyun kısmı kese kanalına açılır.'],
+ ['Safra akışı','Yemekten sonra kese kasıldığında safra, kese kanalından ortak safra kanalına ve onikiparmak bağırsağına ilerler.'],
+ ['Suyu geri alan yüzey','Uzun yüzey hücreleri su ve tuzların geri emilmesine yardım eder. Böylece kesede kalan safra yoğunlaşır.']],
+ 'urinary-tract':[
+ ['Mesane','İki üreter idrarı böbreklerden mesaneye taşır. Alttaki üretra idrarın çıkış yoludur.'],
+ ['Mesane üçgeni','İki üreterin girişleri ve üretranın başlangıcı arasında daha düz bir üçgen bulunur. Çevresinde mukoza kıvrımları vardır.'],
+ ['Boşalma','Mesane duvarındaki kas tabakası kasılır. Çıkış gevşediğinde idrar üretradan ilerler.'],
+ ['Şemsiye hücreleri','Yüzeydeki iri hücreler, mesane dolarken yassılaşarak iç yüzeyin gerilmesine uyum sağlar.']],
+ spleen:[
+ ['Dalak','İç kenardaki damarlar kanı dalağa getirir ve dalaktan uzaklaştırır.'],
+ ['Kırmızı ve beyaz pulpa','Kırmızı bölgeler kanın süzülmesine katılır. Küçük atardamarların çevresindeki açık renkli bölgeler bağışıklık hücrelerinden zengindir.'],
+ ['Dar aralıklardan geçiş','Esnek alyuvarlar dalağın toplardamar boşluklarına dar aralıklardan geçer. Esnekliğini kaybedenler burada tutulabilir.'],
+ ['Makrofaj','Bu bağışıklık hücresi eskimiş alyuvarı çevreleyerek içine alabilir. Demirin yeniden kullanılmasına yardım eder.']],
+ thyroid:[
+ ['Tiroid bezi','Soluk borusunun iki yanındaki loblar ince bir köprüyle birleşir. Bu tur tiroidi gösterir.'],
+ ['Foliküller','Bez, içinde kolloid adı verilen maddeyi saklayan küçük keseciklerden oluşur.'],
+ ['Kana salınma','Folikül hücreleri kolloiddeki öncülleri işler. Tiroid hormonları hücrelerin dış tarafından kılcal damara geçer.'],
+ ['Folikül hücresi','Kolloide bakan kenarda küçük kesecikler oluşur. Hücrenin karşı tarafında kılcal damar bulunur.']],
+ eyes:[
+ ['Göz','Renkli iris ortadaki göz bebeğinin açıklığını ayarlar. Görme siniri gözün arkasından çıkar.'],
+ ['Mercek ve ağ tabaka','Öndeki saydam kornea ve mercek ışığı kırar. Arkadaki ince retina ışığı algılar.'],
+ ['Işığın yolu','Paralel ışınlar kornea ve mercekte yön değiştirir. Şemada retina üzerinde aynı noktada buluşurlar.'],
+ ['Çubuk ve koni hücreleri','Çubuklar az ışıkta görmeye yardım eder. Koniler renkleri ve ince ayrıntıları ayırt etmeye katkıda bulunur.']],
+ brain:[
+ ['Beyin','Kıvrımlı kabuk iki yarımküreyi örter. Arka alt bölümde beyincik, tabanda beyin sapı bulunur.'],
+ ['Orta kesit','Yay biçimli nasırlı cisim iki yarımküreyi bağlar. Altındaki mavi alan beyin sıvısı içeren boşluğu temsil eder.'],
+ ['Yarımküreler arası iletişim','Nasırlı cisimdeki sinir lifleri iki yarımküre arasında sinyal taşır. Noktalar uyarının ilerlemesini gösterir.'],
+ ['Sinir hücresi','Dallanan uzantılar sinyal alır. Uyarı, kılıflı akson boyunca uç dallara iletilir.']],
  heart: [
  ['Kalbin dışı','Kalp kası kanı iki ayrı devrede pompalar. Üstteki büyük damarlar akciğerlere ve vücuda bağlanır.'],
  ['Dört odacık','Üstte iki kulakçık, altta iki karıncık var. Açık renkli kapakçıklar kanın geri kaçmasını önlemeye yardım eder.'],

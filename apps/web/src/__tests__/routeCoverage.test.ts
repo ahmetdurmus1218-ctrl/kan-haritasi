@@ -1,3 +1,4 @@
+import {Mesh} from 'three';
 import {it,expect} from 'vitest';
 import {STRUCTURES} from '@kh/catalog';
 import {INTERIORS} from '@kh/analysis';
@@ -40,7 +41,7 @@ it('rehberli turlarda dört farklı geometri ve çalışan süreç',()=>{
   for(let step=0;step<4;step++){
    const {group,animate,dispose}=buildTour(id,step);
    expect(group.children.length).toBeGreaterThan(1);
-   const geometry=JSON.stringify(group.children.map(m=>[m.position,m.scale,m.rotation,'geometry' in m?(m.geometry as {type:string}).type:'']));
+   const geometry=JSON.stringify(group.children.map(m=>[m.position,m.scale,m.rotation,m instanceof Mesh ? [m.geometry.type, ...m.geometry.attributes.position.array.slice(0,12)] : '']));
    expect(distinct.has(geometry),id+'/'+step).toBe(false);
    distinct.add(geometry);
    if(step===2){
@@ -51,7 +52,7 @@ it('rehberli turlarda dört farklı geometri ve çalışan süreç',()=>{
    dispose();
   }
  }
- expect(distinct.size).toBe(24);
+ expect(distinct.size).toBe(56);
 });
 
 import {microModel} from '../explore/inside/MicroModel';
