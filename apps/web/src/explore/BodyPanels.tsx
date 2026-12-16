@@ -1,3 +1,4 @@
+import {isTour} from '../explore/organTours';
 import { GRAPH, interiorArchetype, type InteriorArchetype } from '@kh/analysis';
 import { useState } from 'react';
 import { type Interpretation, PROCESSES, type PartDef, type ProcessId, type SystemId, TESTS, formatNumber, partDef, partsOf, structureById, systemById, testByKey } from '@kh/catalog';
@@ -539,7 +540,7 @@ export function OrganPanel({
 
       {!part && interior && (
         <div className="mb-4 space-y-1.5">
-          <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go({ name: 'interior', id: interior.organId })} />
+          <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go(isTour(interior.organId)?{name:'atlas',id:interior.organId,step:1}:{ name: 'interior', id: interior.organId })} />
           <p className="text-[11px] leading-relaxed text-fg-faint">Organın kendi iç dünyası: {INTERIOR_HINT[interiorArchetype(interior)]}. Eğitimsel · Temsili anatomi.</p>
         </div>
       )}
@@ -592,7 +593,7 @@ export function OrganPanel({
           </p>
           {isVessel && !part.def && !part.element && <p className="text-xs text-fg-faint">Kaynak adı: {part.raw}</p>}
           <ElementSource part={part} />
-          {interior && <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go({ name: 'interior', id: interior.organId })} />}
+          {interior && <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go(isTour(interior.organId)?{name:'atlas',id:interior.organId,step:1}:{ name: 'interior', id: interior.organId })} />}
           {insides[0] && (
             <button type="button" className="text-xs text-accent underline-offset-4 hover:underline" onClick={() => onEnter(insides[0]!)}>
               Daha derine in · {INSIDE[insides[0]].title}

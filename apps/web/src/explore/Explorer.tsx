@@ -1,3 +1,4 @@
+import {isTour} from '../explore/organTours';
 import { type ComponentType, type LazyExoticComponent, type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls, type CameraControlsImpl } from '@react-three/drei';
@@ -215,11 +216,8 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   // kalınır, prosedürel sahneye geçilmez. Duvar, doku ve hücre ancak "Daha derine in" ile gelir.
   // Kesit yalnız gerçek modeli olan yapılarda (şematik çizimin — ör. paketsiz kulak, tiroid — kesiti anlamsız)
   const realStructures = useMemo(() => new Set(models.parts.map((p) => p.structure)), [models.parts]);
-  const dedicated = lv?.scene.kind === 'interior' && (
-    (lv.def.organId === 'large-intestine' && lv.def.interiorScene.kind === 'lumen' && lv.level === 'interior') ||
-    (lv.def.organId === 'pancreas' && lv.level === 'interior')
-  );
-  const section = !!lv && !dedicated && !holding && (lv.level === 'interior' || lv.level === 'region') && sectionable(interiorStructure) && rawBoxes.has(interiorStructure);
+  // Dış modelin kesiti yalnızca bölge seçimi için kullanılır.
+  const section = !!lv && !holding && lv.level === 'region' && sectionable(interiorStructure) && rawBoxes.has(interiorStructure);
   // Kesit yalnız gerçek modelde; şematik çizimde (paketsiz kulak, tiroid) organ dıştan gösterilir ve paket önerilir.
   const sectionCut = section && realStructures.has(interiorStructure!);
   const sceneKey = inside ? `inside:${inside.scene}` : lv && !holding && !section ? lv.sceneKey : 'body';
@@ -879,7 +877,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     const insides = insidesOf(cloud.structure);
     const scene = insides[0];
     const interior = interiorForStructure(cloud.structure, cloudPart?.def?.key);
-    const enterInterior = interior ? { key: 'icine-gir', label: 'İçine gir', sub: interior.name, primary: true, onClick: () => (setCloud(null), go({ name: 'interior', id: interior.organId })) } : null;
+    const enterInterior = interior ? { key: 'icine-gir', label: 'İçine gir', sub: interior.name, primary: true, onClick: () => (setCloud(null), go(isTour(interior.organId)?{name:'atlas',id:interior.organId,step:1}:{ name: 'interior', id: interior.organId })) } : null;
     const imaging = studies ? studiesForStructure(cloud.structure, studies) : [];
     const openPanel = (tab: OrganTab) => {
       setCloud(null);
@@ -978,7 +976,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
             'data-current-node': lv.stage.kind,
             'data-type': lv.def.type,
             'data-archetype': interiorArchetype(lv.def),
-            'data-scene-kind': lv.scene.kind === 'interior' ? lv.def.interiorScene.kind : lv.scene.kind === 'wall' ? 'wall' : `inside:${lv.scene.id}`,
+            'data-scene-kind': lv.micro ?? (lv.scene.kind === 'interior' ? lv.def.interiorScene.kind : lv.scene.kind === 'wall' ? 'wall' : `inside:${lv.scene.id}`),
             'data-focus': lv.scene.kind === 'interior' ? lv.scene.focus : lv.scene.kind,
           }
         : {})}
@@ -1054,6 +1052,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
                   <InteriorWorld
                     key={shown}
                     spec={shownLv.def.interiorScene}
+                    micro={shownLv.micro}
                     pancreaticStage={shownLv.def.organId === 'pancreas' ? shownLv.stage.id : undefined}
                     focus={shownLv.scene.kind === 'interior' ? shownLv.scene.focus : 'wall'}
                     progress={shownLv.scene.kind === 'interior' ? shownLv.scene.progress : 1}

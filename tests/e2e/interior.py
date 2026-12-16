@@ -93,8 +93,8 @@ with sync_playwright() as p:
     if not a.get("scene", "").startswith("ic:") and not a.get("section"):
         a, phases2 = settle(page, 120, before=a)
         phases |= phases2
-    # İçine gir'in ilk adımı: organın gerçek 3B modeli kesitle açılır (prosedürel iç sahne değil)
-    check(a.get("section") == "small-intestine" and a.get("scene") == "body" and a.get("sceneKind") == "lumen", f"49: İçine gir → gerçek modelin kesit görünümü ({a.get('scene')}, kesit {a.get('section')}, {a.get('sceneKind')})")
+    # İlk basamak doğrudan iç sahneyi çizmelidir.
+    check(not a.get("section") and a.get("scene") == "ic:small-intestine" and a.get("sceneKind") == "lumen", f"49: İçine gir → ince bağırsak iç görünümü ({a.get('scene')}, kesit {a.get('section')}, {a.get('sceneKind')})")
     check(a.get("level") == "interior" and a.get("stage") == "lumen", "49: İçine gir → organın içi (duvar/hücre değil)")
     check("Eğitimsel" in page.get_by_test_id("interior-label").inner_text(), "35: eğitimsel etiket (Eğitimsel · Temsili anatomi)")
     page.screenshot(path=SHOTS / "ic1-ince-bagirsak-lumen.png")
@@ -180,6 +180,7 @@ with sync_playwright() as p:
     page.screenshot(path=SHOTS / "ferritin.png")
     upload(page, "sentetik-kan-tahlili.pdf")
     page.goto(URL + "#/sonuc/b12")
+    page.get_by_text("Ayrıntılar, kanıtlar ve geçmiş").click()
     page.get_by_test_id("result-physiology").wait_for()
     rp = page.get_by_test_id("result-physiology")
     t = rp.text_content() or ""

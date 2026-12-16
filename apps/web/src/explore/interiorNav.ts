@@ -1,3 +1,4 @@
+import {microFor,type Micro} from './microRoutes';
 /**
  * "İçine gir" kademeli 3B gezinme: her iç dünya basamağı GERÇEK bir gezinme seviyesidir.
  *
@@ -52,6 +53,7 @@ export interface LevelView {
   idx: number;
   stage: InteriorStage;
   level: NavLevel;
+  micro?: Micro;
   scene: LevelScene;
   /** Aynı anahtar = aynı 3B sahne (yalnızca kamera hareket eder); farklı anahtar = sahne geçişi. */
   sceneKey: string;
@@ -170,6 +172,8 @@ export function levelView(def: OrganInteriorDefinition, idx: number): LevelView 
   const i = Math.max(0, Math.min(def.stages.length - 1, idx));
   const scene = resolveScenes(def)[i]!;
   const stage = def.stages[i]!;
+  const micro=microFor(def.organId,stage.id);
+  if(micro)return {def,idx:i,stage,level:levelOf(stage),micro,scene:{kind:'interior',focus:'units',progress:0},sceneKey:'ic:'+def.organId+':micro:'+micro,insideCount:interiorExperience(def).inside.length};
   return { def, idx: i, stage, level: levelOf(stage), scene, sceneKey: sceneKeyOf(def, scene), insideCount: interiorExperience(def).inside.length };
 }
 

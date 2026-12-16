@@ -1,3 +1,5 @@
+import {microModel} from './MicroModel';
+import type {Micro} from '../microRoutes';
 /**
  * "İÇİNE GİR" 3B sahnesi: tek bir genel motor, iç dünya tanımındaki SceneSpec'ten çizilir.
  *
@@ -61,6 +63,7 @@ export type Entry = 'outside' | 'deeper';
 
 export interface InteriorWorldProps {
   pancreaticStage?: string;
+  micro?: Micro;
   spec: SceneSpec;
   focus: SceneFocus;
   /** 0–1: iç dünyada ne kadar ilerlendi (İlerle → kamera lümende ileri gider). */
@@ -931,8 +934,20 @@ function PancreaticUnit({ stage, time }: { stage: string; time: { current: numbe
   </group>;
 }
 
-function Scene({ pancreaticStage, spec, focus, progress, wall, mode, layers, highlightLayer, stations, playing, reducedMotion }: InteriorWorldProps) {
-  const time = useClock(playing, reducedMotion);
+function MicroView({kind,time}:{kind:Micro;time:{current:number}}){
+  const model=useMemo(()=>microModel(kind),[kind]);
+  useEffect(()=>()=>model.dispose(),[model]);
+  useFitted(new Vector3(),1.72,new Vector3(.08,.07,1),kind);
+  useFrame(({gl})=>{
+    model.updates.forEach(f=>f(time.current));
+    const first=model.group.children[0] as Mesh;
+    first.onAfterRender=()=>{gl.domElement.dataset.micro=kind};
+  });
+  return <primitive object={model.group}/>;
+}
+function Scene({ micro, pancreaticStage, spec, focus, progress, wall, mode, layers, highlightLayer, stations, playing, reducedMotion }: InteriorWorldProps) {
+  const time = useClock(playing && !(micro && reducedMotion), reducedMotion);
+  if(micro)return <MicroView kind={micro} time={time}/>;
   const m = mode ?? DEFAULT_MODE;
   if (wall && layers?.length) return <WallSection layers={layers} highlight={highlightLayer} time={time} />;
   if (pancreaticStage && spec.kind === 'parenchyma') return <PancreaticUnit stage={pancreaticStage} time={time} />;
@@ -957,7 +972,7 @@ function Scene({ pancreaticStage, spec, focus, progress, wall, mode, layers, hig
  * sahne. Kamera denetimi Explorer'ındır; sahne yalnızca çekimleri ister.
  */
 export function InteriorWorld(props: InteriorWorldProps) {
-  const lumenLike = !props.wall && (props.spec.kind === 'lumen' || props.spec.kind === 'vessel');
+  const lumenLike = !props.micro && !props.wall && (props.spec.kind === 'lumen' || props.spec.kind === 'vessel');
   useAtmosphere(lumenLike ? '#1a0c0f' : '#0d1117', lumenLike ? ['#2a1014', 1.5, 9] : null, lumenLike ? 0.3 : 0.45);
   const ctx = useMemo(
     () => ({ view: props.view, entry: props.entry, leaving: props.leaving, reducedMotion: props.reducedMotion, progress: props.progress, onSubject: props.onSubject }),

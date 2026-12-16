@@ -6,7 +6,7 @@ plugins {
 
 fun env(name: String): String? = System.getenv(name)?.takeUnless { it.isBlank() }
 
-val runNumber = if (env("GITHUB_WORKFLOW") == "Kan Haritasi private APK") 60 else env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val runNumber = if (env("GITHUB_WORKFLOW") == "Kan Haritasi private APK") 61 else env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 // Web çekirdeği (apps/web/dist) APK'ya varlık olarak kopyalanır. Önce `pnpm build` gerekir.
 val webDist = rootProject.file("../web/dist")

@@ -1,3 +1,4 @@
+import {isTour} from '../explore/organTours';
 /**
  * Organ sayfası yönlendiricisi:
  *   #/organ/<id>          → OrganOverview (Ne? Nasıl çalışır? Bende ne var? İlişkiler · İç yapı · Derin)
@@ -373,7 +374,7 @@ function StructureFallback({ id }: { id: string }) {
       )}
       <div className="flex flex-wrap gap-2">
         {interior && (
-          <button type="button" className="btn-primary" onClick={() => go({ name: 'interior', id: interior.organId })} data-testid="organ-enter-interior">
+          <button type="button" className="btn-primary" onClick={() => go(isTour(interior.organId)?{name:'atlas',id:interior.organId,step:1}:{ name: 'interior', id: interior.organId })} data-testid="organ-enter-interior">
             İçine gir · {interior.name}
           </button>
         )}

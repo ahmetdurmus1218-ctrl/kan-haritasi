@@ -1,3 +1,4 @@
+import {layerLabel} from './organTours';
 import { useEffect, useRef, useState } from 'react';
 import type { StagePersonal } from '@kh/analysis';
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons';
@@ -94,7 +95,7 @@ export function LevelDock({
         )}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="rounded-full border border-accent/40 bg-accent/[0.06] px-2 py-0.5 text-accent" data-testid="interior-label">
-            {label}
+            {label} · {layerLabel(view.scene,view.level,view.micro)}
           </span>
           {busy && (
             <span className="flex items-center gap-1.5 rounded-full border border-ink-600 px-2 py-0.5 text-fg-muted" role="status" aria-live="polite">

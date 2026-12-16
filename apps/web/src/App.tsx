@@ -3,7 +3,8 @@ import { useRoute } from './state/router';
 import { SetupScreen, UnlockScreen } from './screens/AuthScreens';
 import { AppShell } from './screens/AppShell';
 import { DocumentsPage } from './screens/DocumentsPage';
-import { HomePage } from './screens/HomePage';
+import { Start } from './screens/Start';
+const Atlas = lazy(() => import('./screens/Atlas'));
 import { AddPage } from './screens/AddPage';
 import { DocumentDetail } from './screens/DocumentDetail';
 import { PrivacyPage } from './screens/PrivacyPage';
@@ -75,7 +76,9 @@ function Gate() {
       return (
         <AppShell route={route}>
           {route.name === 'home' ? (
-            <HomePage navigate={navigate} />
+            <Start />
+          ) : route.name === 'atlas' ? (
+            <Suspense fallback={<PageFallback />}><Atlas id={route.id} step={route.step ?? 0} /></Suspense>
           ) : route.name === 'add' ? (
             <AddPage navigate={navigate} />
           ) : route.name === 'document' ? (

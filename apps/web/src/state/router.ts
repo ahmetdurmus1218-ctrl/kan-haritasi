@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 export type Route =
   /** Ana sayfa: genel durum, tek "Veri ekle" girişi. */
   | { name: 'home' }
+  | { name: 'atlas'; id?: string; step?: number }
   /** Tek yükleme akışı: dosyayı seç / fotoğraf çek → sistem türünü algılar. */
   | { name: 'add' }
   | { name: 'documents' }
@@ -76,6 +77,7 @@ const KEY = /^[a-z0-9-]{1,40}$/;
 export function parseHash(hash: string): Route {
   const [, section, arg, arg2, arg3, ...rest] = hash.replace(/^#/, '').split('/');
   switch (section) {
+    case 'atlas': return arg && NODE.test(arg) ? {name:'atlas', id:arg, step:Math.max(0, Math.min(3, Number(arg2) || 0)) | 0} : {name:'atlas'};
     case '':
     case 'ana':
       return { name: 'home' };
@@ -154,6 +156,7 @@ export function parseHash(hash: string): Route {
 
 export function hrefFor(route: Route): string {
   switch (route.name) {
+    case 'atlas': return route.id ? '#/atlas/' + route.id + '/' + (route.step ?? 0) : '#/atlas';
     case 'home':
       return '#/';
     case 'add':

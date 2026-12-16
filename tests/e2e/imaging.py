@@ -62,7 +62,7 @@ with sync_playwright() as p:
     console, external = [], []
     page.on("console", lambda m: console.append(f"{m.type}: {m.text}"))
     page.on("pageerror", lambda e: console.append(f"pageerror: {e}"))
-    page.on("request", lambda r: external.append(r.url) if not r.url.startswith(("http://localhost:4173", "blob:", "data:")) else None)
+    page.on("request", lambda r: external.append(r.url) if not r.url.startswith((URL.rstrip("/")+"/", "blob:", "data:")) else None)
     page.add_init_script("window.__csp=[];document.addEventListener('securitypolicyviolation',e=>window.__csp.push(e.violatedDirective+' '+e.blockedURI))")
 
     page.goto(URL)
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     page.fill("#confirm", PASS)
     page.check("input[type=checkbox]")
     page.get_by_role("button", name="Kasayı oluştur").click()
-    page.get_by_text("Tahlil, Rapor veya Görüntü Yükle").wait_for(timeout=20000)
+    page.get_by_test_id("home").wait_for(timeout=20000)
     # Yeni bilgi mimarisi: kasa açılınca ana sayfa; belgeler "Verilerim"de
     page.goto(URL + "#/belgeler")
     page.get_by_text("Tahlil, Rapor veya Görüntü Yükle").wait_for()

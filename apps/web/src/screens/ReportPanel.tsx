@@ -37,7 +37,7 @@ import { userMessage } from '../lib/messages';
 import { formatDate } from '../lib/format';
 import { Banner, StatusTag } from '../components/ui';
 import { ISSUE_TEXT, StatusPill } from '../components/results';
-import { AlertIcon, BodyIcon, CheckIcon, ChevronRightIcon, EyeIcon, RefreshIcon, SpinnerIcon, TrashIcon } from '../components/icons';
+import { AlertIcon, CheckIcon, ChevronRightIcon, EyeIcon, RefreshIcon, SpinnerIcon, TrashIcon } from '../components/icons';
 
 export type Highlight = { key: string; box: SourceBox } | null;
 
@@ -817,8 +817,8 @@ function SavedResults({
                 </span>
               </button>
               <StatusPill status={r.status} />
-              <button type="button" className="icon-btn h-8 w-8" onClick={() => go({ name: 'result', key: r.testKey })} aria-label="Ayrıntı ve açıklama">
-                <ChevronRightIcon size={16} />
+              <button type="button" className="btn-ghost min-h-11 px-2 text-sm" onClick={() => go({ name: 'result', key: r.testKey })} aria-label={(test?.nameTr ?? r.testKey) + " sonucunu aç"}>
+                Aç <ChevronRightIcon size={16} />
               </button>
             </li>
           );
@@ -845,8 +845,8 @@ function SavedResults({
         })}
       </ul>
       <div className="flex flex-wrap gap-2 border-t border-ink-700 p-3">
-        <button type="button" className="btn-primary flex-1" onClick={() => go({ name: 'body' })}>
-          <BodyIcon size={16} /> Vücutta göster
+        <button type="button" className="btn-primary flex-1" onClick={() => go({ name: 'results' })}>
+          Sonuçlarım
         </button>
         <button type="button" className="btn-ghost" onClick={onEdit}>
           Düzenle
