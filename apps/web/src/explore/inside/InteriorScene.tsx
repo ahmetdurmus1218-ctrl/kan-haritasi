@@ -326,7 +326,8 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
   const wallMat = useDisposable(() => new MeshStandardMaterial({ color: new Color(sp.color), vertexColors: sp.lining === 'haustra', roughness: sp.lining === 'haustra' ? 0.32 : 0.55, metalness: 0, side: DoubleSide }), [sp.color, sp.lining]);
 
   const cfg = CONTENT[sp.content] ?? CONTENT.none!;
-  const n = sp.content === 'none' ? 0 : sp.content === 'bolus' ? 14 : Math.round(30 + 170 * mode.content);
+  const colon = sp.lining === 'haustra';
+  const n = colon ? (focus === 'lumen' ? 8 : Math.round(18 + mode.content * 38)) : sp.content === 'none' ? 0 : sp.content === 'bolus' ? 14 : Math.round(30 + 170 * mode.content);
   const particles = useMemo<Particle[]>(() => {
     const r = rng(7);
     return Array.from({ length: Math.max(n, 1) }, (_, k) => ({
@@ -372,9 +373,12 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
   };
 
   const color = useMemo(() => new Color(), []);
+  const lastTime = useRef(0);
   useFrame(() => {
     const t = time.current;
-    const motion = mode.motion;
+    const elapsed = Math.min(0.05, Math.max(0, t - lastTime.current));
+    lastTime.current = t;
+    const motion = colon && focus === 'motion' ? 1 : mode.motion;
     // Duvar
     const pos = wall.attributes.position as BufferAttribute;
     for (let i = 0; i <= TUBULAR; i++) {
@@ -412,24 +416,26 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
     if (pm) {
       particles.forEach((p, k) => {
         const forward = sp.flow * 0.035 * p.speed * (0.4 + motion * 0.9);
-        p.s += forward * 0.016 * (1 + (sp.pulse ? Math.max(0, Math.sin(2 * Math.PI * t * 1.1)) * 2 : 0));
-        p.th += Math.sin(t * 0.7 + k) * 0.002 * (1 + motion * 3);
-        const absorbingHere = k / particles.length < absorbing;
-        if (absorbingHere) p.rho = Math.min(1.05, p.rho + 0.002 * p.speed);
+        p.s += forward * elapsed * (colon ? 3 : 1) * (1 + (sp.pulse ? Math.max(0, Math.sin(2 * Math.PI * t * 1.1)) * 2 : 0));
+        p.th += Math.sin(t * 0.7 + k) * elapsed * 0.12 * (1 + motion * 3);
+        const absorbingHere = !colon && k / particles.length < absorbing;
+        if (absorbingHere) p.rho = Math.min(1.05, p.rho + elapsed * 0.12 * p.speed);
         if (p.s > 0.97 || p.rho > 1.02) {
           p.s = 0.14 + (k % 7) * 0.01;
           p.rho = ((k * 37) % 100) / 140;
         }
         const R = radiusAt(sp, p.s, p.th, t, motion);
-        pointAt(p.s, p.th, p.rho * R * 0.85, V);
+        pointAt(p.s, colon ? 1.55 + 1.1 * Math.sin(p.th) : p.th, colon ? R * (0.58 + 0.29 * p.rho) : p.rho * R * 0.85, V);
         TMP.position.copy(V);
         TMP.rotation.set(t * 0.3 + k, k, t * 0.2);
         const digest = sp.content === 'chyme' ? 1 - mode.digestion * 0.55 * p.s : 1;
         const sc = p.size * digest * (absorbingHere ? Math.max(0.3, 1.1 - p.rho * 0.7) : 1);
-        TMP.scale.set(sc, cfg.geo === 'rbc' ? sc : sc, sc);
+        if (colon) TMP.scale.set(sc * 0.72, sc * 0.56, sc * 1.28);
+        else TMP.scale.setScalar(sc);
         TMP.updateMatrix();
         pm.setMatrixAt(k, TMP.matrix);
         color.set(absorbingHere ? '#7ee0b0' : cfg.color);
+        if (colon) color.multiplyScalar(0.55 + (k % 7) * 0.075);
         pm.setColorAt(k, color);
       });
       pm.instanceMatrix.needsUpdate = true;

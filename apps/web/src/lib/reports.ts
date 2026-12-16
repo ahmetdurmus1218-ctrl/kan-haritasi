@@ -18,6 +18,7 @@ export const PARSER_VERSION = '1';
 
 /** Onaylanmış tek sonuç. Değerler hem rapor biriminde hem kanonik birimde tutulur. */
 export interface StoredResult {
+  valueText?: string;
   testKey: string;
   loinc: string;
   rawName: string;
@@ -229,7 +230,7 @@ export function reevaluate(row: ReviewRow, edit: NonNullable<ReviewRow['edit']>,
     refMax: storedMax,
     refMinExclusive: undefined,
     refMaxExclusive: undefined,
-    refText: range.source === 'report' ? rangeText(min, max, test.decimals) : range.text ?? '',
+    refText: range.source === 'report' ? rangeText(min, max, 12) : range.text ?? '',
     refSource: range.source,
     status,
     confidence: 1,
@@ -282,6 +283,7 @@ export function toStoredResult(row: ReviewRow): StoredResult {
     testKey: row.testKey,
     loinc: test?.loinc ?? row.loinc,
     rawName: row.rawName,
+    valueText: row.valueText,
     value: row.value,
     ...(row.qualifier ? { qualifier: row.qualifier } : {}),
     unit: row.unit,

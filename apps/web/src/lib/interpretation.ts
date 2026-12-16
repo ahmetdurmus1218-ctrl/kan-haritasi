@@ -26,6 +26,7 @@ export function labInputs(series: TestSeries[]): LabInput[] {
       testKey: r.testKey,
       value: canonical ? r.canonicalValue! : r.value,
       canonical,
+      reported: { value: r.value, unit: r.unit },
       unit: canonical ? s.test.unit : r.unit,
       refMin: r.refMin,
       refMax: r.refMax,

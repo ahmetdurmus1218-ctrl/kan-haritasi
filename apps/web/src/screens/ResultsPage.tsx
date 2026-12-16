@@ -403,8 +403,9 @@ export function ResultDetail({ testKey }: { testKey: string }) {
               <span className={st.direction ? st.text : 'text-fg-muted'}>{latest.unit}</span>
               {st.direction && <span className={`text-sm font-medium ${st.text}`}>{st.statusLabel}</span>}
             </div>
-            <p className="mt-1 text-sm text-fg-muted">
-              Kaynak · {latest.rawName} · {series && formatDate(series.latest.date)} · referans {latest.refText || 'yok'}
+            <p className="mt-1 break-words text-sm text-fg-muted">
+              {latest.userEdited ? 'Düzeltilen satır' : 'Kaynak satırı'} · {latest.rawName} · {latest.valueText || formatNumber(latest.value, 12)} {latest.unit || '(birim yok)'}
+              {latest.source && <> · sayfa {latest.source.page}</>} · {series && formatDate(series.latest.date)} · referans {latest.refText || 'yok'}
               {latest.refSource === 'catalog' ? ' (raporda aralık yoktu; genel yaklaşık aralık)' : ''}
             </p>
             <div className="mt-3 rounded-xl bg-accent/10 p-3 text-sm">

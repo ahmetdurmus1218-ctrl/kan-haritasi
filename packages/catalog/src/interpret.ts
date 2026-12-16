@@ -32,6 +32,7 @@ export const SEVERITY_WEIGHT: Record<Severity, number> = { unknown: 0, normal: 0
 
 /** Yorum motorunun girdisi: bir testin (en son) sonucu. */
 export interface LabInput {
+  reported?: { value: number; unit: string };
   testKey: string;
   /** Kanonik birimde değer (varsa); yoksa rapordaki değer. */
   value: number;
@@ -367,7 +368,8 @@ const MAX_SEV = (a: Severity, b: Severity) => (SEVERITY_WEIGHT[a] >= SEVERITY_WE
 
 function describe(test: LabTestDef, input: LabInput, g: { severity: Severity; deviation: number | null; uln: number | null; category?: string }): { headline: string; detail: string } {
   const name = test.nameTr;
-  const val = `${input.qualifier ?? ''}${f(input.value, 12)} ${input.unit}`.trim();
+  const displayed = input.reported ?? input;
+  const val = `${input.qualifier ?? ''}${f(displayed.value, 12)} ${displayed.unit}`.trim();
   const ref = input.refText || rangeText(input.refMin, input.refMax, test.decimals);
   const content = CONTENT[test.key];
   let where = '';

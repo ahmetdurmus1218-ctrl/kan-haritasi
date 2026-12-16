@@ -207,3 +207,9 @@ it('ferritin ölçümünün küsuratını ve birimini korur', () => {
   for (const [n, label] of [[8.2, '8,2'], [8.25, '8,25']] as const)
     expect(gradeResult(r('ferritin', n, 'low', 13, 150))!.headline).toContain(label + ' ng/mL');
 });
+
+it('dönüştürülmüş sayı ile kaynaktaki birimi karıştırmaz', () => {
+  const result = gradeResult({ ...r('ferritin', 8.2, 'low'), reported: { value: 18.4254, unit: 'pmol/L' } });
+  expect(result!.headline).toContain('18,4254 pmol/L');
+  expect(result!.value).toBe(8.2);
+});
