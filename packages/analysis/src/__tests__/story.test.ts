@@ -74,6 +74,24 @@ describe('Bana anlat: konular', () => {
     expect(salt!.findings[0]!.testKey).toBe('potassium');
   });
 
+  it('hormon: gösterilen bez başlıktaki hormonla uyumlu', () => {
+    const only = topics(lab('cortisol', 'high', 30, 6, 19))[0]!;
+    expect([only.structure, only.where]).toEqual(['adrenals', 'Bunlar böbreküstü bezlerin']);
+    expect(only.place).toContain('böbreklerinin üstünde');
+    const both = topics(lab('cortisol', 'high', 30, 6, 19), lab('prolactin', 'high', 60, 5, 25))[0]!;
+    expect(both.structure).toBe('pituitary');
+    expect(both.title).toContain('prolaktin');
+  });
+
+  it('karşı cinse özgü organ anlatılmaz', () => {
+    const f = (key: string, sex: 'male' | 'female') => storyTopics(interpret([lab(key, 'high', 200, 0, 5)]), sex)[0]!;
+    expect(f('bhcg', 'female').structure).toBe('uterus');
+    expect(structureById.get(f('bhcg', 'male').structure)?.sex ?? 'male').toBe('male');
+    expect(f('bhcg', 'male').where).not.toContain('rahim');
+    expect(f('psa', 'male').structure).toBe('prostate');
+    expect(structureById.get(f('psa', 'female').structure)?.sex ?? 'female').toBe('female');
+  });
+
   it('sapma gündelik dille', () => {
     expect(plainDeviation({ status: 'high', severity: 'mild', critical: false })).toBe('Sınırın biraz üstünde');
     expect(plainDeviation({ status: 'low', severity: 'marked', critical: false })).toBe('Sınırın epey altında');

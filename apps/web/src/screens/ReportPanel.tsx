@@ -558,7 +558,7 @@ function ReviewPanel({ fileId, initial, sex, onSexChange, highlight, onHighlight
         {asks.map((x) => card(x.row, x.i, true))}
         {clear.length > 0 && (
           <>
-            <h3 className="px-1 pt-2 font-semibold">{asks.length ? 'Net okunanlar' : 'Okunan sonuçlar'}</h3>
+            <h3 className="px-1 pt-2 font-semibold">{asks.length ? 'Net okunanlar' : 'Okunanlar'}</h3>
             <p className="px-1 text-xs text-fg-muted">Yanlış görünen varsa üstüne dokunup düzelt.</p>
             {clear.map((x) => card(x.row, x.i, false))}
           </>

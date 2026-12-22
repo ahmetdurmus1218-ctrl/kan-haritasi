@@ -6,7 +6,7 @@
  * - Sayılar yalnızca kişinin kayıtlı sonucundan gelir (`facts`); metinlerde başka ölçüm sayısı geçmez.
  * Metinler genel hasta bilgilendirme düzeyindedir; bir hekimin gözden geçirmesi önerilir.
  */
-import { CONTENT, type Finding, type Interpretation, SEVERITY_WEIGHT, structureById, testByKey } from '@kh/catalog';
+import { CONTENT, type Finding, type Interpretation, SEVERITY_WEIGHT, type Sex, structureById, testByKey } from '@kh/catalog';
 
 export type StorySceneId = 'damar' | 'alveol' | 'nefron' | 'lobul' | 'adacik' | 'folikul' | 'ilik' | 'kan';
 /** Hareketli sahne ve gösterilecek aşaması (`explore/inside/content.ts` sırası). */
@@ -53,7 +53,7 @@ interface Theme {
   structure: string | ((h: Has) => string);
   tests: readonly string[];
   title: (h: Has) => string;
-  place: string;
+  place: string | ((h: Has) => string);
   meaning: (h: Has) => string;
   scene?: StoryScene;
   ask: string[];
@@ -61,6 +61,10 @@ interface Theme {
 }
 
 const SINGLE = 'Tek bir ölçüm kesin bir sonuç söylemez.';
+
+/** Yalnız böbreküstü bezinin yaptığı hormonlar sapmışsa o bez, yoksa hepsini yöneten hipofiz gösterilir. */
+const PITUITARY = ['prolactin', 'testosterone', 'estradiol', 'progesterone', 'fsh', 'lh'];
+const adrenal = (h: Has) => !h('high', ...PITUITARY) && !h('low', ...PITUITARY);
 
 const THEMES: readonly Theme[] = [
   {
@@ -330,7 +334,7 @@ const THEMES: readonly Theme[] = [
   {
     id: 'oksijen',
     where: 'Bunlar akciğerlerin',
-    short: 'Solunum ve kan gazı',
+    short: 'Solunum',
     structure: 'lungs',
     tests: ['ph', 'pco2', 'po2', 'hco3', 'base-excess', 'so2', 'o2hb', 'cohb'],
     title: (h) => {
@@ -385,9 +389,9 @@ const THEMES: readonly Theme[] = [
   },
   {
     id: 'hormon',
-    where: (h) => (h('high', 'cortisol', 'dhea-s') || h('low', 'cortisol', 'dhea-s') ? 'Bunlar böbreküstü bezlerin' : 'Hormonlarını yöneten küçük bez burada'),
+    where: (h) => (adrenal(h) ? 'Bunlar böbreküstü bezlerin' : 'Hormonlarını yöneten küçük bez burada'),
     short: 'Hormonlar',
-    structure: (h) => (h('high', 'cortisol', 'dhea-s') || h('low', 'cortisol', 'dhea-s') ? 'adrenals' : 'pituitary'),
+    structure: (h) => (adrenal(h) ? 'adrenals' : 'pituitary'),
     tests: ['cortisol', 'prolactin', 'testosterone', 'estradiol', 'progesterone', 'fsh', 'lh', 'dhea-s'],
     title: (h) => {
       if (h('high', 'prolactin')) return 'Süt hormonun (prolaktin) yüksek';
@@ -396,7 +400,7 @@ const THEMES: readonly Theme[] = [
       if (h('low', 'testosterone')) return 'Testosteronun düşük';
       return 'Hormon değerlerinde fark var';
     },
-    place: 'Hormonlar kanla taşınan mesajlardır. Beynin altındaki hipofiz bezi, diğer bezlere ne zaman çalışacaklarını söyler.',
+    place: (h) => adrenal(h) ? 'Hormonlar kanla taşınan mesajlardır. Bu iki küçük bez böbreklerinin üstünde durur; strese ve tuz dengesine göre hormon yapar.' : 'Hormonlar kanla taşınan mesajlardır. Beynin altındaki hipofiz bezi, diğer bezlere ne zaman çalışacaklarını söyler.',
     meaning: () => 'Hormonlar günün saatine, adet dönemine, yaşa, uykuya, strese ve ilaçlara göre çok değişir. Bu yüzden ne zaman kan verdiğin sonucu anlamak için önemlidir.',
     ask: ['Kan doğru saatte ya da adet gününde mi alındı?', 'Kullandığım ilaçlar bu hormonu etkiler mi?', 'Ölçüm tekrarlanmalı mı?'],
     urgent: 'Ani görme kaybı, şiddetli baş ağrısı, bayılma ya da durmayan kusma varsa',
@@ -404,7 +408,7 @@ const THEMES: readonly Theme[] = [
   {
     id: 'gebelik',
     where: 'Burası rahim',
-    short: 'Gebelik hormonu',
+    short: 'Gebelik',
     structure: 'uterus',
     tests: ['bhcg'],
     title: () => 'Gebelik hormonun (beta-hCG) aralık dışında',
@@ -442,11 +446,14 @@ const weight = (x: Finding) => (x.critical ? 10 : 0) + SEVERITY_WEIGHT[x.severit
 const byWeight = (a: Finding, b: Finding) => weight(b) - weight(a) || Math.abs(b.deviation ?? 0) - Math.abs(a.deviation ?? 0);
 
 /** Aralık dışı sonuçlardan konular; en önemlisi başta. Hiçbiri atılmaz, sıralanır. */
-export function storyTopics(interp: Pick<Interpretation, 'findings'>): StoryTopic[] {
+/** @param sex Biliniyorsa: karşı cinse özgü organ anlatılmaz (ör. erkekte beta-hCG için rahim). */
+export function storyTopics(interp: Pick<Interpretation, 'findings'>, sex: Sex = 'unspecified'): StoryTopic[] {
+  const fits = (id: string) => sex === 'unspecified' || (structureById.get(id)?.sex ?? sex) === sex;
   const groups = new Map<string, { theme?: Theme; findings: Finding[] }>();
   for (const x of interp.findings) {
     if (x.status !== 'high' && x.status !== 'low') continue;
-    const theme = THEME_OF.get(rootKey(x.testKey));
+    const own = THEME_OF.get(rootKey(x.testKey));
+    const theme = own && (typeof own.structure === 'function' || fits(own.structure)) ? own : undefined;
     const id = theme?.id ?? `test-${x.testKey}`;
     const g = groups.get(id) ?? { theme, findings: [] };
     g.findings.push(x);
@@ -465,7 +472,7 @@ export function storyTopics(interp: Pick<Interpretation, 'findings'>): StoryTopi
     const lead = findings.find((x) => x.critical) ?? hit;
     if (lead) findings.sort((a, b) => Number(b === lead) - Number(a === lead));
     const first = findings[0]!;
-    const structure = theme ? (typeof theme.structure === 'function' ? theme.structure(has) : theme.structure) : (first.structures[0] ?? 'aorta');
+    const structure = theme ? (typeof theme.structure === 'function' ? theme.structure(has) : theme.structure) : (first.structures.find(fits) ?? 'aorta');
     const content = CONTENT[first.testKey];
     return {
       id,
@@ -474,7 +481,7 @@ export function storyTopics(interp: Pick<Interpretation, 'findings'>): StoryTopi
       structure,
       structureName: structureById.get(structure)?.nameTr ?? structure,
       where: theme ? (typeof theme.where === 'function' ? theme.where(has) : theme.where) : 'İlgili yer burası',
-      place: theme?.place ?? content?.what ?? testByKey.get(first.testKey)?.nameTr ?? '',
+      place: (typeof theme?.place === 'function' ? theme.place(has) : theme?.place) ?? content?.what ?? testByKey.get(first.testKey)?.nameTr ?? '',
       meaning: theme ? theme.meaning(has) : ((first.status === 'high' ? content?.high : content?.low) ?? SINGLE),
       ...(theme?.scene ? { scene: theme.scene } : {}),
       ask: theme?.ask ?? content?.askDoctor ?? DEFAULT_ASK,

@@ -14,7 +14,7 @@ import { bodyFor } from '../lib/bodyChoice';
 import { doctorSheetText, drawDoctorSheet } from '../lib/doctorSheet';
 import { formatDate } from '../lib/format';
 import { interpretSeries, useSex } from '../lib/interpretation';
-import { type StoredOther, type StoredResult, needsVerification } from '../lib/reports';
+import { type StoredOther, type StoredResult, needsVerification, unitLabel } from '../lib/reports';
 import { shareOrCopy } from '../lib/share';
 import { useSpeech } from '../lib/speech';
 import { type TestSeries, buildOthers, buildSeries, reportDate, useReports } from '../lib/useReports';
@@ -28,8 +28,10 @@ type Facts = Map<string, { result: StoredResult; fileId: string }>;
 
 /** Sonuç, raporda yazdığı birimle: "142 U/L". */
 const SUP: Record<string, string> = { 3: '³', 6: '⁶', 9: '⁹', 12: '¹²' };
-const niceUnit = (u: string) => u.replace(/\b10\s?[\^*]\s?(12|3|6|9)/, (_, n: string) => `10${SUP[n]}`);
-const shown = (r: StoredResult) => `${r.qualifier ?? ''}${formatNumber(r.value, 6)}${r.unit ? ` ${niceUnit(r.unit)}` : ''}`;
+/** Rapordaki yazım; µ ve üslü birimler fotoğraftan çoğu kez bozuk okunduğundan ("Hg/dL", "10^3") tanınan birimin düzgün adıyla. */
+const unitText = (r: StoredResult) =>
+  r.unitKey && /^(u[gm]|10\^|\/ul)/.test(r.unitKey) ? unitLabel(r.testKey, r.unitKey) : r.unit.replace(/\b10\s?[\^*]\s?(12|3|6|9)/, (_, n: string) => `10${SUP[n]}`);
+const shown = (r: StoredResult) => `${r.qualifier ?? ''}${formatNumber(r.value, 6)}${r.unit ? ` ${unitText(r)}` : ''}`;
 const limitText = (r: StoredResult) =>
   r.refText ? (
     <>
@@ -47,7 +49,7 @@ export function StoryPage({ file, topic: topicId, step }: { file?: string | unde
     const used = file ? reports.filter((r) => r.fileId === file) : reports;
     const series = buildSeries(used);
     const interp = interpretSeries(series, sex);
-    const topics = storyTopics(interp);
+    const topics = storyTopics(interp, sex);
     const others = buildOthers(used).map((o) => o.result);
     const facts: Facts = new Map(series.map((s) => [s.test.key, { result: s.latest.result, fileId: s.latest.report.fileId }]));
     const dates = used.map(reportDate).sort();
