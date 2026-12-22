@@ -98,7 +98,7 @@ with sync_playwright() as p:
     page.add_init_script("""(() => {
       const voice = { lang: 'tr-TR', localService: true, name: 'Deneme', default: true, voiceURI: 'x' };
       window.__said = []; window.__cancel = 0;
-      const synth = { speaking: false, getVoices: () => [voice], cancel() { window.__cancel++; this.speaking = false; }, speak(u) { window.__said.push(u.text); this.speaking = true; }, addEventListener() {}, removeEventListener() {} };
+      const synth = { speaking: false, getVoices: () => (window.__slow ? [] : [voice]), cancel() { window.__cancel++; this.speaking = false; }, speak(u) { window.__said.push(u.text); this.speaking = true; }, addEventListener(_, f) { setTimeout(() => { window.__slow = 0; f(); }, 500); }, removeEventListener() {} };
       Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
       window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } addEventListener() {} };
     })()""")
@@ -175,7 +175,16 @@ with sync_playwright() as p:
     before = page.evaluate("window.__cancel")
     page.get_by_test_id("story-next").click()
     page.wait_for_function("(b) => window.__cancel > b", arg=before)
-    check("Sesli dinle" in page.get_by_test_id("story-listen").inner_text(), "ses: sayfa değişince okuma duruyor")
+    page.get_by_test_id("story-listen").filter(has_text="Sesli dinle").wait_for()
+    check(True, "ses: sayfa değişince okuma duruyor")
+    # Ses hazırlanırken (yavaş telefon) sayfa değişirse eski sayfa okunmaz
+    n = page.evaluate("window.__said.length")
+    page.evaluate("() => { window.__slow = 1; document.querySelector('[data-testid=story-listen]').click(); document.querySelector('[data-testid=story] a[aria-label=Geri]').click(); }")
+    page.wait_for_function("document.querySelector('[data-testid=story]').dataset.step === '0'")
+    page.wait_for_timeout(2000)
+    check(page.evaluate("window.__said.length") == n and "Sesli dinle" in page.get_by_test_id("story-listen").inner_text(), "ses: hazırlanırken sayfa değişirse eski sayfa okunmuyor")
+    page.evaluate("window.__slow = 0")
+    page.get_by_test_id("story-next").click()
 
     # ---------------------------------------------------------------- her konu, 3 adım
     for i, topic in enumerate(topics):

@@ -31,12 +31,13 @@ export function useSpeech(key: string) {
   useEffect(() => platform.onLifecycle((s) => s === 'background' && stop()), [stop]);
   const speak = useCallback(async (text: string) => {
     if (!text) return;
-    // Ses bu arada yüklenmiş olabilir: yeniden sorulur
+    // Ses bu arada yüklenmiş olabilir: yeniden sorulur. Beklerken sayfa değişirse eski yazı okunmaz.
+    const mine = ++turn.current;
     const ok = await platform.speech.available();
     setAvailable(ok);
+    if (turn.current !== mine) return;
     if (!ok) return setNote(MISSING);
     setNote(null);
-    const mine = ++turn.current;
     setSpeaking(true);
     await platform.speech.speak(text);
     if (turn.current === mine) setSpeaking(false);
