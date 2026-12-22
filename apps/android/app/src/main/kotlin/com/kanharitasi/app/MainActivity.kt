@@ -17,6 +17,7 @@ import com.kanharitasi.app.web.DocumentSaver
 import com.kanharitasi.app.web.ExternalFlow
 import com.kanharitasi.app.web.FileChooser
 import com.kanharitasi.app.web.NativeBridge
+import com.kanharitasi.app.web.Speaker
 import com.kanharitasi.app.web.SecureWebView
 import com.kanharitasi.app.web.WebViewSupport
 
@@ -29,6 +30,7 @@ class MainActivity : FragmentActivity() {
 
     private var webView: WebView? = null
     private var bridge: NativeBridge? = null
+    private var speaker: Speaker? = null
 
     // ActivityResult kayıtları onCreate'te, STARTED durumundan önce yapılmalı.
     private val fileChooser = FileChooser(this)
@@ -53,7 +55,8 @@ class MainActivity : FragmentActivity() {
 
         val view = SecureWebView.create(this, fileChooser)
         webView = view
-        bridge = NativeBridge(this, view, documentSaver, BiometricGate(this)).also { it.install() }
+        val voice = Speaker(this).also { speaker = it }
+        bridge = NativeBridge(this, view, documentSaver, BiometricGate(this), voice).also { it.install() }
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -79,6 +82,7 @@ class MainActivity : FragmentActivity() {
     override fun onPause() {
         // Kendi açtığımız seçici/kamera/kilit ekranı için duraklama "arka plana geçme" sayılmaz.
         if (!ExternalFlow.active) bridge?.emit("background")
+        speaker?.stop()
         webView?.onPause()
         super.onPause()
     }
@@ -89,6 +93,8 @@ class MainActivity : FragmentActivity() {
             it.destroy()
         }
         webView = null
+        speaker?.shutdown()
+        speaker = null
         if (isFinishing) CaptureCache.clear(this)
         super.onDestroy()
     }

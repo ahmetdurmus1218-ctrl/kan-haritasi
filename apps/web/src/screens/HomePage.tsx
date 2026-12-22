@@ -229,7 +229,7 @@ function StatusPanel({ stats, compact }: { stats: ResultStats | null; compact?: 
   );
 }
 
-function SummaryPanel({ items, headline }: { items: Array<{ text: string; tone: keyof typeof TONE; route: Route }>; headline: string }) {
+function SummaryPanel({ items, headline, hasResults }: { hasResults: boolean; items: Array<{ text: string; tone: keyof typeof TONE; route: Route }>; headline: string }) {
   return (
     <Panel title="Analiz Sonuç Özeti" icon={<ListIcon size={20} />} id="analiz-ozeti">
       <p className="sr-only">Son durum</p>
@@ -247,9 +247,16 @@ function SummaryPanel({ items, headline }: { items: Array<{ text: string; tone: 
       ) : (
         <p className="text-sm text-fg-muted">{headline}</p>
       )}
-      <a href={hrefFor({ name: 'results' })} className="kh-cta mt-4">
-        <FileTextIcon size={17} /> Detaylı Rapor
-      </a>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {hasResults && (
+          <a href={hrefFor({ name: 'story' })} className="btn-primary min-h-12 flex-1" data-testid="open-story">
+            Bana anlat
+          </a>
+        )}
+        <a href={hrefFor({ name: 'results' })} className="kh-cta flex-1">
+          <FileTextIcon size={17} /> Detaylı Rapor
+        </a>
+      </div>
     </Panel>
   );
 }
@@ -459,7 +466,7 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
         </div>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pl-1">
           <StatusPanel stats={stats} />
-          <SummaryPanel items={items} headline={headline} />
+          <SummaryPanel items={items} headline={headline} hasResults={!!stats?.total} />
           <SystemsPanel />
         </div>
       </div>
@@ -491,7 +498,7 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
         </div>
       )}
       {organsPanel}
-      <SummaryPanel items={items} headline={headline} />
+      <SummaryPanel items={items} headline={headline} hasResults={!!stats?.total} />
       <SystemsPanel compact />
       <p className="flex items-center justify-center gap-1.5 pt-1 text-center text-xs text-fg-faint">
         <BrainIcon size={13} /> Veriler yalnızca bu cihazda, şifreli durur. Kan Haritası tanı koymaz.

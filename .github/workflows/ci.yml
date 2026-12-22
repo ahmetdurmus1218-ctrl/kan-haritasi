@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         scripts:
-          - smoke home flow data simple working tours
+          - smoke home flow data simple working tours story
           - simlab volume3d reports imaging
           - multimodal brainmap localai inside interior
           - organs

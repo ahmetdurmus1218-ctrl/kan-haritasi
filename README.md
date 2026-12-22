@@ -91,6 +91,19 @@ Kurulumda "bilinmeyen kaynak" izni istenir. APK, derleme sırasında `INTERNET` 
   - Aynı kaynak zaman çizelgesi noktalarını (`TONE_VAR`, `labColor`) ve 3B organ vurgularını (`TONE_HEX`, three.js CSS değişkeni okuyamadığı için onaltılık) da besler. Renk hiçbir yerde tek başına anlam taşımaz: ▲/▼, ⚠, ◆, ◇ simgesi ve metin her zaman eşlik eder.
 - **Alt sayfalar** (`Sheet`): telefonda alttan açılır, masaüstünde sağ panel olur. Yerel `<dialog>` kullanılır, bu yüzden odak tuzağı, Esc ve arka plana dokununca kapanma çalışır. Telefonda gezinme, üst simgeler, sekmeler, organ çipleri ve açılır bölümlerin dokunma alanı en az 44 px; odak halkası görünür.
 
+### Bana anlat (`#/anlat/<belge|son>`)
+
+Onaylanmış tahlili tıp bilmeyen birine sırayla anlatır: özet (en çok 3 konu öne çıkar, kalanı "N konu daha") →
+her konu için **neresi**, **ne demek**, **ne yapmalıyım** → **doktor için tek sayfa** (PNG ya da metin).
+
+- Metinler hazır ve kurallıdır (`packages/analysis/src/story.ts`); dil modeli kullanılmaz. Ekrandaki sayılar yalnızca
+  kayıtlı sonuçtan gelir. Başta gösterilen değer, başlığın anlattığı değerdir; acil düzeydeki değer hep öne geçer.
+- Teşhis koymaz, ilaç önermez. Işık, konunun ilgili olduğu organı gösterir; hastalığın yerini değil. Hareketli
+  hücre sahneleri genel çizimdir. Metinleri bir hekim gözden geçirmedi.
+- "Sesli dinle" telefonun kendi seslendirme motorunu kullanır ve yalnızca **indirilmiş, internetsiz** Türkçe sesi
+  seçer (`Speaker.kt`); böyle bir ses yoksa nasıl ekleneceğini yazar.
+- Onay ekranında yalnızca şüpheli okunan satırlar açık gelir; net okunanlar tek satırdır, dokununca düzeltilir.
+
 ## Ham veriden dijital vücut haritasına (çok kipli analiz)
 
 ```
@@ -372,6 +385,7 @@ Olmayan veya bağlanmamış her şey arayüzde açıkça yazar: harici yapay zek
 - **Uçtan uca (gerçek Chromium, CI'da her gönderimde):**
   - `tests/e2e/smoke.py`: kasa, belgeler, görüntüleyici, indirme, silme, kilit.
   - `tests/e2e/flow.py`: PDF ve fotoğraf okuma, onay, sonuçlar, renk kabulü (90/91: yüksek LDL adı ve değeri aynı tonda, düşük ferritin mavi, normal glukoz nötr; pankreas sayfasında trigliserid adı/değeri/▲ aynı tonda), vücutta göster, simülasyon, nesne seçimi, Esc ile dönüş.
+  - `tests/e2e/story.py`: Bana anlat — onay → özet → her konunun 3 adımı → doktor sayfası; ses, kaydırma, acil değer (`KH_CRITICAL=1`), telefon/küçük/yatay/masaüstü (`KH_VIEW`).
   - `tests/e2e/data.py`: zaman çizelgesi, şifreli yedek → yeni kasaya geri yükleme, ZIP doğrulaması.
   - `tests/e2e/brainmap.py` (**telefon, 390×844**): MR fotoğrafında bölge/bulgu uydurulmaz (okuma yolu gösterilir, asimetri kapalı teknik bölümde); rapor cümlesi → `#/cumle` adım adım ve sonraki cümle; Özet'te beyin raporu kartı; hekime götür; beyin MR raporu → Beyin haritası (sinüs cümlesi beyne yazılmaz, alın lobu "dikkat") → "her iki" bulgusu tek yarıküreye yazılmaz → 7 adım → alın lobunun iç dünyasında "Benim verim"; haritadaki 20 bölgenin her birinin iç dünyası açılır; yatay taşma ve dış istek yok.
   - `tests/e2e/multimodal.py`: rapor olmadan MR fotoğrafı, EKG, ultrason ve patoloji görüntüsünün ön incelemesi; Vücudum → organ alt sayfası → organ sayfası, "Neden?" zinciri; kabul senaryoları 87 (Vücudum → Sindirim → İnce bağırsak: nasıl çalışır → içini göster → fizyoloji adım adım → benim durumum → derinleş), 88 (beyin MR fotoğrafı: ✓ kesit/orta hat/simetri, ◻ lezyon/segmentasyon/sekans, vücutta göster → beyin), 95 (2 kesit: tam MR değerlendirmesi denmez), keşif modu (10 sistem), breadcrumb ve geri dönüş. Ayrıca:

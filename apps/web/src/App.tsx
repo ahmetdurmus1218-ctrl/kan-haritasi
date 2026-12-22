@@ -17,6 +17,7 @@ import { subscribeUpdate, updateReady } from './lib/updates';
 import { TimelinePage } from './screens/TimelinePage';
 import { AboutPage } from './screens/AboutPage';
 import { CoveragePage } from './screens/CoveragePage';
+import { StoryPage } from './screens/StoryPage';
 import { ResultDetail, ResultsPage } from './screens/ResultsPage';
 import { ImagesPage } from './screens/ImagesPage';
 
@@ -113,6 +114,8 @@ function Gate() {
             <ResultsPage />
           ) : route.name === 'result' ? (
             <ResultDetail key={route.key} testKey={route.key} />
+          ) : route.name === 'story' ? (
+            <StoryPage file={route.file} topic={route.topic} step={route.step ?? 1} />
           ) : route.name === 'body' || route.name === 'simulation' || route.name === 'interior' ? (
             // "İçine gir" (#/ic/…) da 3B keşifte açılır: aynı tuval ve kamera, vücut → organ → iç dünya → duvar → hücre.
             <Suspense fallback={<ExplorerFallback />}>

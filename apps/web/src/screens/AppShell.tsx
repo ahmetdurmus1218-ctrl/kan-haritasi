@@ -88,6 +88,8 @@ export function activeKey(route: Route): NavKey | 'add' {
     case 'system':
     case 'personalOrgan':
       return 'mybody';
+    case 'story':
+      return 'results';
     case 'brain':
       return 'brain';
     case 'atlas':
@@ -167,7 +169,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const immersive = useImmersive();
   const explore = route.name === 'body' || route.name === 'simulation';
   /** Telefonda ekranın tamamı içeriğe kalsın: 3B keşif, iç dünya, atlas ve tek sonuç sayfasında bölüm sekmeleri gizlenir. */
-  const focused = explore || route.name === 'interior' || route.name === 'atlas' || route.name === 'result' || (route.name === 'home' && homeStyle === 'simple');
+  /** Kendi üst ve alt çubuğu olan tam ekran sayfalar. */
+  const own = route.name === 'interior' || route.name === 'story';
+  const focused = explore || own || route.name === 'atlas' || route.name === 'result' || (route.name === 'home' && homeStyle === 'simple');
   const [searching, setSearching] = useState(false);
   const [sheet, setSheet] = useState<null | 'systems' | 'notices' | 'more'>(null);
 
@@ -220,7 +224,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Masaüstü / tablet üst çubuğu: logo · bölümler · araçlar · çevrimdışı */}
-      <header className={`kh-topbar hidden shrink-0 items-center gap-3 px-4 lg:gap-5 lg:px-6 ${immersive ? '' : route.name === 'interior' ? 'md:flex landphone:!hidden' : 'md:flex'}`}>
+      <header className={`kh-topbar hidden shrink-0 items-center gap-3 px-4 lg:gap-5 lg:px-6 ${immersive ? '' : own ? 'md:flex landphone:!hidden' : 'md:flex'}`}>
         <a href={hrefFor({ name: 'home' })} className="flex shrink-0 items-center gap-3">
           <BrandLogo size={40} glow />
           <span className="hidden leading-tight min-[1240px]:block">
@@ -260,10 +264,10 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           </span>
         </div>
       </header>
-      {!immersive && <div className={`hidden md:block ${route.name === 'interior' ? 'landphone:!hidden' : ''}`}>{subnav}</div>}
+      {!immersive && <div className={`hidden md:block ${own ? 'landphone:!hidden' : ''}`}>{subnav}</div>}
 
       {/* Telefon: başlık (geri · sayfa adı · kilit · profil · daha fazla); 3B keşifte gizlenir, sahne kendi gezinme yolunu gösterir */}
-    {!immersive && !explore && route.name !== 'interior' && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
+    {!immersive && !explore && !own && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
       {home ? <div className="flex items-center gap-2 font-semibold"><BrandLogo size={30}/>Kan Haritası</div> :
         <><button className="min-h-11 min-w-14 text-sm text-accent" onClick={back}>‹ Geri</button>
         <span className="truncate text-sm font-semibold">{title}</span></>}
@@ -289,7 +293,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     <main className={`min-h-0 flex-1 overflow-y-auto ${hidden ? 'privacy-veil' : ''}`}>{children}</main>
 
       {/* Mobil alt çubuk: Ana Ekran · Sistemler · (+ Dosya Yükle) · Sonuçlar · Ayarlar */}
-      <div className={`px-3 pb-2 pt-1 md:hidden ${immersive || route.name === 'interior' ? 'hidden' : 'block'}`}>
+      <div className={`px-3 pb-2 pt-1 md:hidden ${immersive || own ? 'hidden' : 'block'}`}>
         <nav className="kh-bottombar safe-bottom grid grid-cols-5 px-1" aria-label="Ana gezinme">
           <a href={hrefFor({ name: 'home' })} aria-current={active === 'home' ? 'page' : undefined} className={tab(active === 'home')}>
             <span className={pill(active === 'home')}>

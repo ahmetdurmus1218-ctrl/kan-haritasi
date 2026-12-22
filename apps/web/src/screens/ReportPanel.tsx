@@ -401,6 +401,24 @@ function ReviewPanel({ fileId, initial, sex, onSexChange, highlight, onHighlight
   const reviewCount = rows.filter((r) => r.include && needsReview(r)).length;
   const needsSex = rows.some((r) => r.issues.includes('RANGE_SEX_SPECIFIC') || (r.refSource === 'catalog' && (testByKey.get(r.testKey)?.ranges.some((x) => x.sex) ?? false)));
 
+  // Şüpheli okunan ve elle eklenen satırlar açık gelir. Ayrım ilk okumaya göredir: düzeltirken satır yer değiştirmez.
+  const [clearIds] = useState(() => new Set(initial.rows.flatMap((r) => (needsReview(r) || !isSavable(r) ? [] : [r.source]))));
+  const split = rows.map((row, i) => ({ row, i, ask: !clearIds.has(row.source) }));
+  const asks = split.filter((x) => x.ask);
+  const clear = split.filter((x) => !x.ask);
+  const card = (row: ReviewRow, i: number, open: boolean) => (
+    <ReviewRowCard
+      key={rowId(row, i)}
+      row={row}
+      sex={sex}
+      compact={!open}
+      active={highlight?.key === rowId(row, i)}
+      onChange={(r) => update(i, r)}
+      onRemove={() => setRows((rs) => rs.filter((_, j) => j !== i))}
+      onShow={() => (row.source.w > 0 ? onHighlight({ key: rowId(row, i), box: row.source }) : undefined)}
+    />
+  );
+
   const update = (i: number, next: ReviewRow) => setRows((rs) => rs.map((r, j) => (j === i ? next : r)));
 
   const applySex = (s: Sex) => {
@@ -536,17 +554,15 @@ function ReviewPanel({ fileId, initial, sex, onSexChange, highlight, onHighlight
             Bu belgeden test sonucu okunamadı. Tanınmayan satırları aşağıdan bir teste bağlayabilir veya sonuçları elle ekleyebilirsin.
           </Banner>
         )}
-        {rows.map((row, i) => (
-          <ReviewRowCard
-            key={rowId(row, i)}
-            row={row}
-            sex={sex}
-            active={highlight?.key === rowId(row, i)}
-            onChange={(r) => update(i, r)}
-            onRemove={() => setRows((rs) => rs.filter((_, j) => j !== i))}
-            onShow={() => (row.source.w > 0 ? onHighlight({ key: rowId(row, i), box: row.source }) : undefined)}
-          />
-        ))}
+        {asks.length > 0 && <h3 className="px-1 pt-1 font-semibold">Bunlara kâğıttan bak</h3>}
+        {asks.map((x) => card(x.row, x.i, true))}
+        {clear.length > 0 && (
+          <>
+            <h3 className="px-1 pt-2 font-semibold">{asks.length ? 'Net okunanlar' : 'Okunan sonuçlar'}</h3>
+            <p className="px-1 text-xs text-fg-muted">Yanlış görünen varsa üstüne dokunup düzelt.</p>
+            {clear.map((x) => card(x.row, x.i, false))}
+          </>
+        )}
         <button type="button" className="btn-ghost w-full border-dashed" onClick={() => addManual()}>
           + Sonuç ekle
         </button>
@@ -663,6 +679,7 @@ function TestSelect({ value, onChange }: { value: string; onChange: (key: string
 function ReviewRowCard({
   row,
   sex,
+  compact,
   active,
   onChange,
   onRemove,
@@ -670,6 +687,8 @@ function ReviewRowCard({
 }: {
   row: ReviewRow;
   sex: Sex;
+  /** Net okunan satır: tek satırlık özet; dokununca düzenleme açılır. */
+  compact: boolean;
   active: boolean;
   onChange: (r: ReviewRow) => void;
   onRemove: () => void;
@@ -678,6 +697,7 @@ function ReviewRowCard({
   const test = testByKey.get(row.testKey);
   const edit = row.edit ?? editOf(row);
   const warn = needsReview(row) && row.include;
+  const [open, setOpen] = useState(!compact);
   const set = (patch: Partial<typeof edit>) => onChange(reevaluate(row, { ...edit, ...patch }, sex));
 
   const changeTest = (key: string) => {
@@ -686,6 +706,30 @@ function ReviewRowCard({
     const unitKey = edit.unitKey && edit.unitKey in t.conversions ? edit.unitKey : canonicalKey(t);
     onChange(reevaluate({ ...row, testKey: t.key, loinc: t.loinc }, { ...edit, unitKey }, sex));
   };
+
+  if (!open && !(row.include && !isSavable(row)))
+    return (
+      <div className={`flex items-center gap-1 rounded-xl border ${active ? 'border-accent/60 bg-accent/5' : 'border-ink-600/70'} ${row.include ? '' : 'opacity-55'}`} data-testid="review-row" data-test={row.testKey}>
+        <button type="button" className="flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 px-3 py-2 text-left" aria-expanded={false} onClick={() => setOpen(true)} aria-label={`${test?.nameTr ?? row.testKey} ${row.valueText} ${row.unit}: düzelt`}>
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{test?.nameTr ?? row.testKey}</span>
+            <span className="block text-[13px] tabular-nums text-fg-muted">
+              <b className="text-fg">
+                {row.qualifier ?? ''}
+                {formatNumber(row.value, 6)} {row.unit}
+              </b>
+              {row.refText && ` · ${row.refText}`}
+            </span>
+          </span>
+          {row.include ? <StatusPill status={row.status} /> : <span className="text-xs text-fg-muted">kaydedilmeyecek</span>}
+        </button>
+        {row.source.w > 0 && (
+          <button type="button" className="icon-btn mr-1 h-10 w-10 shrink-0" onClick={onShow} aria-label="Belgede göster">
+            <EyeIcon size={16} />
+          </button>
+        )}
+      </div>
+    );
 
   return (
     <div
@@ -760,6 +804,11 @@ function ReviewRowCard({
               </button>
             )}
             <div className="flex-1" />
+            {compact && (
+              <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={() => setOpen(false)}>
+                Kapat
+              </button>
+            )}
             <button type="button" className="icon-btn h-8 w-8 hover:text-danger" onClick={onRemove} aria-label="Satırı kaldır">
               <TrashIcon size={15} />
             </button>
@@ -845,7 +894,10 @@ function SavedResults({
         })}
       </ul>
       <div className="flex flex-wrap gap-2 border-t border-ink-700 p-3">
-        <button type="button" className="btn-primary flex-1" onClick={() => go({ name: 'results' })}>
+        <button type="button" className="btn-primary min-h-14 w-full text-[17px]" onClick={() => go({ name: 'story', file: report.fileId })} data-testid="open-story">
+          Bana anlat <ChevronRightIcon size={18} />
+        </button>
+        <button type="button" className="btn-ghost flex-1" onClick={() => go({ name: 'results' })}>
           Sonuçlarım
         </button>
         <button type="button" className="btn-ghost" onClick={onEdit}>

@@ -60,7 +60,7 @@ with sync_playwright() as p:
     page.screenshot(path=SHOTS / "20-onay-pdf.png")
     check(page.get_by_text("14 sonuç okundu").count() == 1, "PDF'ten 14 sonuç okundu")
     # Belgede göster
-    page.locator("button:has-text('Belgede göster')").nth(8).click()
+    page.get_by_role("button", name="Belgede göster").nth(8).click()
     page.wait_for_timeout(900)
     page.screenshot(path=SHOTS / "21-kaynak-vurgu.png")
     page.get_by_role("button", name="Onayla ve kaydet (14)").click()

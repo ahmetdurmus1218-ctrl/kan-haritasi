@@ -132,6 +132,11 @@ export const androidPlatform: PlatformAdapter = {
       return r.saved === true;
     },
   },
+  speech: {
+    available: () => call('speech.status').then((r) => r.available === true, () => false),
+    speak: (text) => call('speech.speak', { text: text.slice(0, 3500) }, 0).then((r) => r.finished === true, () => false),
+    stop: () => void call('speech.stop').catch(() => undefined),
+  },
   onLifecycle(listener) {
     lifecycleListeners.add(listener);
     return () => lifecycleListeners.delete(listener);

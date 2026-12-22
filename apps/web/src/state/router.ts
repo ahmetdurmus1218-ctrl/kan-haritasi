@@ -31,6 +31,11 @@ export type Route =
    * derin: doku → hücre → süreç → molekül (trail: organdan itibaren seçilen düğümler).
    */
   | { name: 'organ'; id: string; view?: OrganViewMode; trail?: string[] }
+  /**
+   * "Bana anlat": sonuçların sade, adım adım anlatımı. file yoksa her testin en son sonucu;
+   * topic: konu kimliği ya da 'doktor' (hekim için tek sayfa); step: 1 neresi, 2 ne demek, 3 ne yapmalıyım.
+   */
+  | { name: 'story'; file?: string; topic?: string; step?: number }
   /** Vücut akışları: liste (#/akis) ya da bir akışın adımı; personal: "Benim durumuma göre göster". */
   | { name: 'flow'; id?: string; step?: number; personal?: boolean }
   /** Sistem sayfası: organları ve akışları. */
@@ -126,6 +131,12 @@ export function parseHash(hash: string): Route {
       }
       return arg2 && VIEWS.includes(arg2) ? { name: 'organ', id: arg, view: arg2 as OrganViewMode } : { name: 'organ', id: arg };
     }
+    case 'anlat': {
+      const file = arg && UUID.test(arg) ? arg : undefined;
+      if (!arg2 || !KEY.test(arg2)) return { name: 'story', ...(file ? { file } : {}) };
+      const step = arg3 && /^[1-3]$/.test(arg3) ? Number(arg3) : 1;
+      return { name: 'story', ...(file ? { file } : {}), topic: arg2, ...(arg2 === 'doktor' ? {} : { step }) };
+    }
     case 'akis': {
       if (!arg || !KEY.test(arg)) return { name: 'flow' };
       const n = arg2 && /^\d{1,2}$/.test(arg2) ? Number(arg2) : 1;
@@ -192,6 +203,11 @@ export function hrefFor(route: Route): string {
       return route.id ? `#/akis/${route.id}/${route.step ?? 1}${route.personal ? '/benim' : ''}` : '#/akis';
     case 'system':
       return `#/sistem/${route.id}`;
+    case 'story': {
+      const base = `#/anlat/${route.file ?? 'son'}`;
+      if (!route.topic) return base;
+      return route.topic === 'doktor' ? `${base}/doktor` : `${base}/${route.topic}/${route.step ?? 1}`;
+    }
     case 'interior':
       return `#/ic/${route.id}${route.stage || route.mode ? `/${route.stage ?? 1}` : ''}${route.mode ? `/${route.mode}` : ''}`;
     case 'personalOrgan':

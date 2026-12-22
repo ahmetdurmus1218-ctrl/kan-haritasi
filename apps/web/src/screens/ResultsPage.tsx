@@ -2,7 +2,7 @@ import { DataTabs } from '../components/DataTabs';
 import {openReference} from '../explore/reportReference'
 import { useMemo, useState, type ReactNode } from 'react';
 import { CONTENT, GROUP_LABEL, MEDICAL_DISCLAIMER, type ResultStatus, formatNumber, structureById, systemById, testByKey } from '@kh/catalog';
-import { go } from '../state/router';
+import { go, hrefFor } from '../state/router';
 import { type OtherPoint, type TestSeries, buildOthers, buildSeries, useReports } from '../lib/useReports';
 import { formatDate } from '../lib/format';
 import { labStyle } from '../lib/tone';
@@ -84,7 +84,12 @@ export function ResultsPage() {
             : 'Henüz onaylanmış tahlil sonucu yok.'}
           {studies?.length ? ` · ${studies.length} görüntüleme` : ''}
         </p>
-        {series.length + others.length > 0 && <p className="mt-3 text-lg font-semibold">Raporda ne farklı?</p>}
+        {series.length + others.length > 0 && (
+          <a href={hrefFor({ name: 'story' })} className="btn-primary mt-4 min-h-14 w-full text-[17px] sm:w-auto sm:px-8" data-testid="open-story">
+            Bana anlat <ChevronRightIcon size={18} />
+          </a>
+        )}
+        {series.length + others.length > 0 && <p className="mt-5 text-lg font-semibold">Raporda ne farklı?</p>}
         {series.length + others.length > 0 && (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <SummaryTile label="Aralık dışı" value={abnormal.length + othersAbnormal.length} tone="text-high" />

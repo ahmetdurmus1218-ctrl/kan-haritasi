@@ -31,6 +31,16 @@ export interface PlatformAdapter {
     /** Orijinal baytları değiştirmeden kullanıcının seçtiği yere kaydeder. false: kullanıcı vazgeçti. */
     save(fileName: string, bytes: Uint8Array<ArrayBuffer>, mimeType: string): Promise<boolean>;
   };
+  /**
+   * Yazıyı sesli okuma. Yalnızca cihazda kurulu, internet gerektirmeyen Türkçe ses varsa kullanılır:
+   * sağlık bilgisi bulut tabanlı bir sese gönderilmez.
+   */
+  speech: {
+    available(): Promise<boolean>;
+    /** Okuma bitince (ya da durdurulunca) çözülür; true: sonuna kadar okundu. */
+    speak(text: string): Promise<boolean>;
+    stop(): void;
+  };
   /** Uygulama arka plana/ön plana geçtiğinde çağrılır. Dönen fonksiyon aboneliği kaldırır. */
   onLifecycle(listener: (state: 'background' | 'foreground') => void): () => void;
 }

@@ -31,6 +31,7 @@ class NativeBridge(
     private val webView: WebView,
     private val saver: DocumentSaver,
     private val gate: BiometricGate,
+    private val speaker: Speaker,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var proxy: JavaScriptReplyProxy? = null
@@ -79,6 +80,16 @@ class NativeBridge(
                 ok(id, JSONObject())
             }
             "file.save" -> save(id, payload)
+            "speech.status" -> speaker.status { ready -> ok(id, JSONObject().put("available", ready)) }
+            "speech.speak" -> {
+                val text = payload.optString("text")
+                if (text.isBlank() || text.length > Speaker.MAX_CHARS) fail(id, "BAD_INPUT")
+                else speaker.speak(text) { finished -> ok(id, JSONObject().put("finished", finished)) }
+            }
+            "speech.stop" -> {
+                speaker.stop()
+                ok(id, JSONObject())
+            }
             else -> fail(id, "UNKNOWN")
         }
     }
