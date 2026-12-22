@@ -43,6 +43,11 @@ with sync_playwright() as p:
         page.evaluate("() => { window.__frames.length = 0; }")
         page.evaluate("(r) => { location.hash = '#/' + r; }", route)
         page.wait_for_timeout(4000)
+        # Ekran kartı olmayan yavaş makinede bir kare saniyeler sürebilir: yeterli kare birikene kadar beklenir
+        for _ in range(52):
+            if page.evaluate("window.__frames.length") > 2:
+                break
+            page.wait_for_timeout(500)
         frames = sorted(page.evaluate("window.__frames"))
         check(len(frames) > 2, f"{route}: geçiş çiziliyor ({len(frames)} kare)")
         if frames:
