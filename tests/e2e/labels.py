@@ -59,8 +59,8 @@ def ready(page, timeout=60):
 
 
 def tap(page, key):
-    """Noktaya dokun (hareketli nokta: tıklama olayı doğrudan düğmeye)."""
-    page.evaluate("(k) => { const e = [...document.querySelectorAll('[data-testid=anchor-dot]')].find((d) => d.dataset.key === k); const r = e.getBoundingClientRect(); const o = { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; e.click(); }", key)
+    """Noktaya dokun (hareketli nokta: tıklama olayı doğrudan düğmeye). False: nokta o anda yenilendi."""
+    return page.evaluate("(k) => { const e = [...document.querySelectorAll('[data-testid=anchor-dot]')].find((d) => d.dataset.key === k); if (!e) return false; const r = e.getBoundingClientRect(); const o = { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; e.click(); return true; }", key)
 
 
 def audit(page, at):
@@ -83,8 +83,18 @@ def audit(page, at):
         check(False, f"{at}: noktalar üst üste ({near:.0f} px)")
     if s["open"]:
         check(False, f"{at}: yazı dokunmadan açık")
-    d = s["dots"][0]
-    tap(page, d["key"])
+    # Hareketli sahnede nokta, okuma ile dokunma arasında yenilenebilir: güncel listeden yeniden seçilir
+    for _ in range(10):
+        d = s["dots"][0]
+        if tap(page, d["key"]):
+            break
+        s = ready(page, 5)
+        if not s or not s["dots"]:
+            check(False, f"{at}: noktalar yenilenirken kayboldu")
+            return None
+    else:
+        check(False, f"{at}: noktaya dokunulamadı")
+        return s
     o = None
     t = time.time()
     while time.time() - t < 8:
@@ -108,7 +118,8 @@ def audit(page, at):
             check(False, f"{at}: yazı kendi noktasını örtüyor")
         if b["clip"] or "…" in b["text"] or len(b["text"].strip()) < 3 or re.search(r"undefined|null|\[object", b["text"]):
             check(False, f"{at}: yazı bozuk ({b['text']!r})")
-    tap(page, d["key"])
+    if not tap(page, d["key"]) and page.evaluate(STATE)["open"]:
+        page.get_by_test_id("anchor-label").evaluate("(e) => e.click()")
     return s
 
 

@@ -714,15 +714,6 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     }, 60);
     return () => window.clearTimeout(t);
   }, [vp]);
-  useEffect(() => {
-    if (!shownKey.startsWith('in:')) return;
-    const t = window.setTimeout(() => {
-      const c = controlsRef.current;
-      const cam = cameraRef.current;
-      if (c && cam) void panelOffset(c, cam, viewport(), coverRef.current, true);
-    }, 60);
-    return () => window.clearTimeout(t);
-  }, [shownKey]);
 
   const onView = (v: ViewName) => {
     const c = controlsRef.current;
@@ -964,6 +955,18 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   const live = timeline && segment && (timeline.kind === 'beat' || segment.touched) ? timeline.segments[segment.i] : undefined;
   const lvStage = live?.stage ?? lvScene?.stage ?? 0;
   const lvPlaying = timeline ? tlPlaying : !reducedMotion;
+  // Panel payı kameranın uzaklığına göredir: aynı sahnede yakın bir çekime geçilince (ör. nöron → sinaps) yeniden
+  // hesaplanır; yoksa uzak çekimin payı yakında nesneyi ekranın dışına iter.
+  const lvDepth = lvScene?.depth ?? 0;
+  useEffect(() => {
+    if (!shownKey.startsWith('in:')) return;
+    const t = window.setTimeout(() => {
+      const c = controlsRef.current;
+      const cam = cameraRef.current;
+      if (c && cam) void panelOffset(c, cam, { width: rootRef.current?.clientWidth ?? 0, height: rootRef.current?.clientHeight ?? 0 }, coverRef.current, true);
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [shownKey, lvStage, lvDepth]);
   const lvState = useMemo<InsideState | null>(
     () => (lvScene ? { scene: lvScene.id, stage: lvStage, playing: lvPlaying, speed: 1, auto: false, selected: picked ?? (lvStage === lvScene.stage ? lvScene.selected : null), view: 'typical', process: lvStage > 0 } : null),
     [lvScene, lvStage, lvPlaying, picked],
