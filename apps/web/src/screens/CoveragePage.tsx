@@ -14,7 +14,7 @@ import { go } from '../state/router';
 
 type Cell = { text: string; tone: 'ok' | 'partial' | 'none' };
 
-/** Bu yapıya parça ekleyen ya da onun yerini alan isteğe bağlı paketler. */
+/** Bu yapıya parça ekleyen ya da onun yerini alan anatomi paketleri. */
 function packsFor(id: string, body: 'male' | 'female') {
   return PACK_INDEX.filter((p) => p.body === body && (id in p.structures || (p.schematicReplaced as readonly string[]).some((x) => x === id || x.startsWith(`${id}:`))));
 }
@@ -22,10 +22,13 @@ function packsFor(id: string, body: 'male' | 'female') {
 function external(id: string, body: 'male' | 'female', schematic?: boolean, approximate?: boolean, sex?: string): Cell {
   if (sex && sex !== body) return { text: '—', tone: 'none' };
   const pack = packsFor(id, body)[0];
-  const withPack = pack ? ` · paketle 3D (${pack.title.split(/[,:]/)[0]})` : '';
-  if (schematic) return { text: `Şematik${withPack}`, tone: 'partial' };
-  if (!MODEL_COVERAGE[body][id]) return pack ? { text: `Yalnız paketle 3D (${pack.title.split(/[,:]/)[0]})`, tone: 'partial' } : { text: 'Yok', tone: 'none' };
-  if (approximate) return { text: `Yaklaşık${withPack}`, tone: 'partial' };
+  const packName = pack?.title.split(/[,:]/)[0];
+  // Paketler uygulamayla gelir; bir bölümü şematik kalan yapı (iç kulak) kısmi sayılır.
+  if (pack && id === 'ear') return { text: `3D (${packName}) · iç kulak şematik`, tone: 'partial' };
+  if (pack && (schematic || approximate || !MODEL_COVERAGE[body][id])) return { text: `3D (${packName})`, tone: 'ok' };
+  if (schematic) return { text: 'Şematik', tone: 'partial' };
+  if (!MODEL_COVERAGE[body][id]) return { text: 'Yok', tone: 'none' };
+  if (approximate) return { text: 'Yaklaşık', tone: 'partial' };
   return { text: '3D', tone: 'ok' };
 }
 
@@ -167,12 +170,12 @@ export function CoveragePage() {
           <strong className="text-fg-muted">İç keşif derinliği:</strong> "Simülasyon" sahnelerinde süreçler canlandırılır ve bazıları tahlil değerlerine göre değişir.
           "Doku atlası" sahnelerinde katman sırası ve hücre tipleri ders kitabı düzeyinde şematiktir; süreçler basit animasyon ve metinle anlatılır, sonuçlarına göre
           değişmez. "İlişkili doku", yapının kendi dokusu değil işlevce bağlantılı bir dokudur. Diyafram, mide, yemek borusu, epifiz, hipofiz, timus, bademcik ve
-          deri 3B modelde tek parçadır (iç bölümleri ayrı seçilemez); paratiroid bezleri modellenmedi.
+          deri 3B modelde tek parçadır (iç bölümleri ayrı seçilemez).
         </p>
         <p>
-          Model kaynakları: HuBMAP İnsan Referans Atlası 3D Nesne Kütüphanesi (CC BY 4.0) ve BodyParts3D (DBCLS, CC BY-SA 2.1 JP); isteğe bağlı anatomi
-          paketlerinde Z-Anatomy (CC BY-SA 4.0). "Paketle 3D" yazan satırlar ilgili paket kurulu ve açıkken gerçek modeldir; paket kurulu değilse temel
-          modeldeki hâli (şematik ya da yok) geçerlidir. Ayrıntılı atıf ve lisanslar Hakkında sayfasında ve{' '}
+          Model kaynakları: HuBMAP İnsan Referans Atlası 3D Nesne Kütüphanesi (CC BY 4.0) ve BodyParts3D (DBCLS, CC BY-SA 2.1 JP); anatomi
+          paketlerinde Z-Anatomy (CC BY-SA 4.0). Yanında paket adı yazan satırlarda gerçek model o paketten gelir; paketi kapatırsan temel
+          modeldeki hâli (şematik ya da yok) görünür. Ayrıntılı atıf ve lisanslar Hakkında sayfasında ve{' '}
           <span className="font-mono">models/ATTRIBUTION.txt</span> dosyasında.
         </p>
       </section>

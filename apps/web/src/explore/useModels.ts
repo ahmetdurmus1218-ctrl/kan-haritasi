@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Box3 } from 'three';
 import { type BodyModel, type LoadableAsset, LOAD_ORDER, OPTIONAL_ASSETS, type ModelPart, assetBytes, loadAsset, loadPackParts } from '../anatomy/models';
 import { type SchematicPart, schematicParts } from '../anatomy/schematic';
-import { type InstalledPack, activePacks, packGlb, usePacks } from '../anatomy/packs';
+import { type InstalledPack, activePacks, packGlb, packsFor, usePacks } from '../anatomy/packs';
 
 export interface PackLoad {
   key: string;
@@ -29,10 +29,16 @@ export interface ModelsState {
  * Seçili vücudun (erkek/kadın) anatomi modellerini ister (paralel indirilir), her dosya geldikçe
  * sahneye eklenir. Önbellek oturum boyunca kalır; vücut değiştirip geri dönünce anında gelir.
  */
-export function useModels(body: BodyModel, withOptional = false): ModelsState {
+export function useModels(body: BodyModel, withOptional = false, focus?: Iterable<string>): ModelsState {
   const [state, setState] = useState<Omit<ModelsState, 'schematic' | 'packs'>>({ body, parts: [], loaded: new Set(), failed: [], progress: 0, done: false });
   const packState = usePacks();
-  const active = useMemo(() => activePacks(packState, body), [packState, body]);
+  // Büyük paketler (kaslar, sinirler, damarlar) ilgili yapı açılınca istenir ve oturum boyunca kalır.
+  const wantKey = packsFor([...(focus ?? []), ...(withOptional ? ['skeletal-muscle'] : [])]).join(',');
+  const [wanted, setWanted] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    if (wantKey) setWanted((w) => (wantKey.split(',').every((id) => w.has(id)) ? w : new Set([...w, ...wantKey.split(',')])));
+  }, [wantKey]);
+  const active = useMemo(() => activePacks(packState, body, wanted), [packState, body, wanted]);
   const activeKey = active.map((p) => p.key).join(',');
   const [packParts, setPackParts] = useState<Map<string, ModelPart[] | 'failed'>>(new Map());
 

@@ -158,7 +158,8 @@ export default function HomeBody({ body, mode, highlights, selected, selectedSta
   useEffect(() => {
     if (mode === 'muscles' || selected === 'skeletal-muscle') setWantMuscles(true);
   }, [mode, selected]);
-  const models = useModels(body, wantMuscles);
+  const packFocus = useMemo(() => [...(selected ? [selected] : []), ...(mode === 'nerves' ? ['nerves'] : mode === 'vessels' ? ['limb-vessels'] : [])], [selected, mode]);
+  const models = useModels(body, wantMuscles, packFocus);
   const allParts = useMemo(() => [...models.parts, ...models.schematic], [models.parts, models.schematic]);
   const boxes = useMemo(() => structureBoxes(allParts), [allParts]);
   const lymph = useMemo(() => new Set(structuresOfSystem('immune', body)), [body]);

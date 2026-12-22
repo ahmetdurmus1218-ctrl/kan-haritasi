@@ -2,14 +2,14 @@ name: Kan Haritasi private APK
 
 on:
   push:
-    branches: [codex/kan-haritasi-yenileme-2026-12-16]
-    paths: ['.github/workflows/private-apk.yml', 'apps/**', 'packages/**']
+    branches: [codex/kan-haritasi-yenileme-2026-12-16, claude/wonderful-gauss-1irw3b]
+    paths: ['.github/workflows/private-apk.yml', 'apps/**', 'packages/**', 'anatomy-packs/**']
 
 permissions:
   contents: read
 
 concurrency:
-  group: private-63-${{ github.ref }}
+  group: private-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -88,10 +88,16 @@ jobs:
             done
           done
 
+      - name: Anatomi paketleri APK'da ve resmi özetlerle aynı olmalı
+        run: |
+          APK=$(ls apps/android/app/build/outputs/apk/release/*.apk | head -1)
+          mkdir -p "$RUNNER_TEMP/packs" && unzip -q -j "$APK" 'assets/web/anatomy-packs/*' -d "$RUNNER_TEMP/packs"
+          for f in anatomy-packs/*.khpack; do cmp "$f" "$RUNNER_TEMP/packs/$(basename "$f")" || { echo "::error::APK'da eksik ya da farklı: $f"; exit 1; }; done
+
       - name: APK'yı adlandır
         id: name
         run: |
-          VERSION="1.0.63"
+          VERSION="1.0.$(sed -n 's/^build=//p' apps/android/version.properties)"
           mkdir -p out
           cp apps/android/app/build/outputs/apk/release/*.apk "out/KanHaritasi-${VERSION}.apk"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -101,7 +107,7 @@ jobs:
           cp perms.txt out/
       - uses: actions/upload-artifact@v4
         with:
-          name: KanHaritasi-1.0.63
+          name: KanHaritasi-${{ steps.name.outputs.version }}
           path: out/
           retention-days: 14
 

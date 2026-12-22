@@ -1,7 +1,7 @@
+import { DataTabs } from '../components/DataTabs';
 import {openReference} from '../explore/reportReference'
-import {structureById} from '@kh/catalog';
 import { useMemo, useState, type ReactNode } from 'react';
-import { CONTENT, GROUP_LABEL, MEDICAL_DISCLAIMER, type ResultStatus, formatNumber, testByKey } from '@kh/catalog';
+import { CONTENT, GROUP_LABEL, MEDICAL_DISCLAIMER, type ResultStatus, formatNumber, structureById, systemById, testByKey } from '@kh/catalog';
 import { go } from '../state/router';
 import { type OtherPoint, type TestSeries, buildOthers, buildSeries, useReports } from '../lib/useReports';
 import { formatDate } from '../lib/format';
@@ -58,6 +58,7 @@ export function ResultsPage() {
   const othersAbnormal = others.filter((o) => o.result.status === 'high' || o.result.status === 'low');
   const othersShown = filter === 'abnormal' ? othersAbnormal : filter === 'borderline' ? [] : others;
   const toVerify = series.filter((s) => needsVerification(s.latest.result));
+  const involved = interp.systems.filter((x) => x.status !== 'ok');
 
   const borderline = series.filter((s) => findings.get(s.test.key)?.severity === 'borderline');
   const shown = filter === 'abnormal' ? abnormal : filter === 'borderline' ? borderline : series;
@@ -72,6 +73,7 @@ export function ResultsPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8 md:py-10">
+      <DataTabs active="results" />
 
       <div className="mb-6">
 
@@ -83,7 +85,33 @@ export function ResultsPage() {
           {studies?.length ? ` · ${studies.length} görüntüleme` : ''}
         </p>
         {series.length + others.length > 0 && <p className="mt-3 text-lg font-semibold">Raporda ne farklı?</p>}
-        <p className="text-sm text-fg-muted">{abnormal.length + othersAbnormal.length} aralık dışında · {toVerify.length} okuma kontrol bekliyor</p>
+        {series.length + others.length > 0 && (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <SummaryTile label="Aralık dışı" value={abnormal.length + othersAbnormal.length} tone="text-high" />
+            <SummaryTile
+              label="Aralıkta"
+              value={series.filter((s) => s.latest.result.status === 'normal').length + others.filter((o) => o.result.status === 'normal').length}
+              tone="text-accent"
+            />
+            <SummaryTile label="Doğrulaman gereken" value={toVerify.length} tone={toVerify.length ? 'text-[#f5b14c]' : 'text-fg-faint'} />
+            <SummaryTile label="İlgili sistem" value={involved.length} tone="text-fg" />
+          </div>
+        )}
+        {involved.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {involved.map((x) => (
+              <button
+                key={x.system}
+                type="button"
+                onClick={() => go({ name: 'body', system: x.system })}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-ink-600 px-3 py-1 text-xs text-fg-muted transition hover:border-ink-500 hover:text-fg"
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: systemById.get(x.system)?.color }} />
+                {x.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {studies && studies.length > 0 && (
@@ -119,7 +147,7 @@ export function ResultsPage() {
         <>
           <div className="mb-3 space-y-3">
             <CriticalBanner critical={interp.critical} />
-            <details><summary className="min-h-11 py-3 text-sm text-accent">Kontroller ve ayrıntılı değerlendirme</summary>
+            <details open><summary className="min-h-11 py-3 text-sm text-accent">Kontroller ve ayrıntılı değerlendirme</summary>
             {toVerify.length > 0 && <VerifyList series={toVerify} />}
             <section className="surface p-5" aria-labelledby="genel-degerlendirme">
               <p className="label-caps mb-1.5">Kişisel değerlendirme</p>
@@ -327,6 +355,15 @@ function VerifyList({ series }: { series: TestSeries[] }) {
   );
 }
 
+function SummaryTile({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <div className="rounded-xl border border-ink-600/60 bg-ink-850/70 px-3 py-2.5">
+      <div className={`text-2xl font-semibold tabular-nums ${tone}`}>{value}</div>
+      <div className="text-xs text-fg-muted">{label}</div>
+    </div>
+  );
+}
+
 export function ResultDetail({ testKey }: { testKey: string }) {
   const { reports } = useReports();
   const test = testByKey.get(testKey);
@@ -364,7 +401,7 @@ export function ResultDetail({ testKey }: { testKey: string }) {
             <h2 className="mt-4 font-semibold">Raporda ne farklı?</h2><div className="mt-1 flex flex-wrap items-baseline gap-2 break-all">
               <span className={`text-4xl font-semibold tabular-nums ${st.direction ? st.text : STATUS_TEXT[status]}`}>{latest.qualifier}{formatNumber(latest.value, 12)}</span>
               <span className={st.direction ? st.text : 'text-fg-muted'}>{latest.unit}</span>
-
+              {st.direction && <span className={`text-sm font-medium ${st.text}`}>{st.statusLabel}</span>}
             </div>
             <p className="mt-1 break-words text-sm text-fg-muted">
               {latest.userEdited ? 'Düzeltilen satır' : 'Kaynak satırı'} · {latest.rawName} · {latest.valueText || formatNumber(latest.value, 12)} {latest.unit || '(birim yok)'}
@@ -375,13 +412,26 @@ export function ResultDetail({ testKey }: { testKey: string }) {
             <h2 className="mt-5 font-semibold">Vücutla ne bağlantısı var?</h2>
             <p className="mt-1 text-sm leading-relaxed text-fg-muted">{content?.what ?? test.nameTr}</p>
             {linked.length>0&&<p className="mt-2 text-sm">İlgili yapılar · {linked.map(x=>x.nameTr).join(', ')}</p>}
-            {target&&<button type="button" className="btn-primary mt-3 min-h-12 w-full" onClick={()=>openReference({id:target.id,source:'Tahlil sonucu',line:[latest.rawName,latest.valueText||formatNumber(latest.value,12),latest.unit,'· Referans',latest.refText||'belirtilmemiş'].join(' ')})}>Vücutta göster · {target.nameTr}</button>}
+            <button type="button" className="btn-primary mt-3 min-h-12 w-full" onClick={() => go({ name: 'body', focus: test.key })}>
+              <BodyIcon size={16} /> Vücutta göster
+            </button>
+            {target&&<button type="button" className="btn-ghost mt-2 min-h-12 w-full" onClick={()=>openReference({id:target.id,source:'Tahlil sonucu',line:[latest.rawName,latest.valueText||formatNumber(latest.value,12),latest.unit,'· Referans',latest.refText||'belirtilmemiş'].join(' ')})}>Normal işleyişi gör · {target.nameTr}</button>}
+            {(test.group === 'hemogram' || (test.structures[0] === 'bones' && test.systems.includes('hematologic'))) && (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <button type="button" className="btn-ghost min-h-12" onClick={() => go({ name: 'simulation', id: 'kan', from: 'bones' })}>
+                  Kan hücrelerini 3B gör
+                </button>
+                <button type="button" className="btn-ghost min-h-12" onClick={() => go({ name: 'simulation', id: 'ilik', from: 'bones' })}>
+                  Kemik iliğini 3B gör
+                </button>
+              </div>
+            )}
             <div className="mt-3 rounded-xl bg-accent/10 p-3 text-sm">
               <strong>{needsVerification(latest) ? 'Okumayı doğrula' : 'Şimdi neyi kontrol edebilirsin?'}</strong>
               <p>Belgedeki sayı, birim ve aralığı karşılaştır. Organ bağlantıları tek başına hasar göstermez.</p>
               {series && <button type="button" className="btn-ghost mt-1 min-h-11" onClick={() => go({ name: 'document', id: series.latest.report.fileId })}>Kaynak belgeyi aç</button>}
             </div>
-            <details className="mt-3"><summary className="min-h-11 py-3 text-sm text-accent">Aralığı grafikte gör</summary><div className="mt-4 max-w-md">
+            <details open className="mt-3"><summary className="min-h-11 py-3 text-sm text-accent">Aralığı grafikte gör</summary><div className="mt-4 max-w-md">
               <RangeBar value={value} min={latest.refMin} max={latest.refMax} decimals={test.decimals} />
             </div></details>
           </>
@@ -389,21 +439,6 @@ export function ResultDetail({ testKey }: { testKey: string }) {
           <p className="mt-3 text-sm text-fg-muted">Bu test için henüz onaylanmış sonuç yok.</p>
         )}
       </div>
-      <details className="mt-4"><summary className="min-h-12 py-3 font-medium text-accent">Ayrıntılar, kanıtlar ve geçmiş</summary>
-        <p className="text-sm text-fg-muted">LOINC {test.loinc}</p>
-        <div className="flex flex-wrap gap-2">
-          {test.simulation && (
-            <button type="button" className="btn-ghost" onClick={() => go({ name: 'simulation', id: test.simulation!, from: test.structures[0] })}>
-              Eğitimsel simülasyon
-            </button>
-          )}
-          {series && series.points.length > 1 && (
-            <button type="button" className="btn-ghost" onClick={() => go({ name: 'timeline', key: test.key })}>
-              <ChartIcon size={16} /> Zaman içinde
-            </button>
-          )}
-        </div>
-
       {finding && (
         <section className="mt-4 space-y-3" aria-labelledby="senin-sonucun">
 
@@ -419,6 +454,21 @@ export function ResultDetail({ testKey }: { testKey: string }) {
           )}
         </section>
       )}
+
+      <details open className="mt-4"><summary className="min-h-12 py-3 font-medium text-accent">Ayrıntılar, kanıtlar ve geçmiş</summary>
+        <p className="text-sm text-fg-muted">LOINC {test.loinc}</p>
+        <div className="flex flex-wrap gap-2">
+          {test.simulation && (
+            <button type="button" className="btn-ghost" onClick={() => go({ name: 'simulation', id: test.simulation!, from: test.structures[0] })}>
+              Eğitimsel simülasyon
+            </button>
+          )}
+          {series && series.points.length > 1 && (
+            <button type="button" className="btn-ghost" onClick={() => go({ name: 'timeline', key: test.key })}>
+              <ChartIcon size={16} /> Zaman içinde
+            </button>
+          )}
+        </div>
 
       <div className="mt-4">
         <EvidencePanel test={test} point={series?.latest} critical={!!finding?.critical} measured={measured} />

@@ -5,7 +5,9 @@ import { useRoute } from './state/router';
 import { SetupScreen, UnlockScreen } from './screens/AuthScreens';
 import { AppShell } from './screens/AppShell';
 import { DocumentsPage } from './screens/DocumentsPage';
+import { HomePage } from './screens/HomePage';
 import { Start } from './screens/Start';
+import { useSetting } from './state/settings';
 const Atlas = lazy(() => import('./screens/Atlas'));
 import { AddPage } from './screens/AddPage';
 import { DocumentDetail } from './screens/DocumentDetail';
@@ -53,6 +55,12 @@ function PageFallback() {
   );
 }
 
+/** Ana ekran: 3B vücut ve sonuç özeti; istenirse sade (üç düğmeli) başlangıç. */
+function Home({ navigate }: { navigate: Parameters<typeof HomePage>[0]['navigate'] }) {
+  const [style] = useSetting('homeStyle');
+  return style === 'simple' ? <Start /> : <HomePage navigate={navigate} />;
+}
+
 function Gate() {
   const { status } = useVault();
   const [route, navigate] = useRoute();
@@ -86,7 +94,7 @@ function Gate() {
       return (
         <AppShell route={route}>
           {route.name === 'home' ? (
-            <Start />
+            <Home navigate={navigate} />
           ) : route.name === 'atlas' ? (
             <Suspense fallback={<PageFallback />}><Atlas key={route.id} link={link?.id===route.id?link:undefined} id={route.id} step={route.step ?? 0} /></Suspense>
           ) : route.name === 'add' ? (

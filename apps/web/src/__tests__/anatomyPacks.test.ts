@@ -29,7 +29,7 @@ vi.mock('../anatomy/packs.generated', () => ({
   ],
 }));
 
-const { verifyPack, installPack, memoryPacks, setPackBackend, PackError } = await import('../anatomy/packs');
+const { verifyPack, installPack, memoryPacks, setPackBackend, PackError, activePacks, builtInPacks, packsFor } = await import('../anatomy/packs');
 const { mergePacks } = await import('../explore/useModels');
 const { vesselParts } = await import('../explore/BodyPanels');
 
@@ -115,5 +115,17 @@ describe('anatomi paketleri — temel modelle birleşme', () => {
     expect(lunate).toMatchObject({ group: 'Sol el kemikleri', latin: 'Os lunatum', adapted: true, source: 'bp3d3' });
     // Türkçesi yoksa Latince yerine kaynak adı gösterilir (uydurma çeviri yok)
     expect(list.find((v) => v.element?.id === 'FMA3')!.latin).toBe('mandible');
+  });
+});
+
+describe('anatomi paketleri — uygulamayla gelenler', () => {
+  const state = (disabled: string[] = []) => ({ ready: true, installed: builtInPacks(), disabled: new Set(disabled) }) as unknown as Parameters<typeof activePacks>[0];
+  it('kurulum gerekmez; büyük paket yalnız ilgili yapı açılınca etkinleşir, kapatılan paket hiç yüklenmez', () => {
+    expect(packsFor(['skeletal-muscle'])).toEqual(['kaslar']);
+    expect(packsFor(['liver'])).toEqual([]);
+    expect(activePacks(state(), 'male')).toHaveLength(0);
+    expect(activePacks(state(), 'male', new Set(['kaslar'])).map((p) => p.key)).toEqual(['kaslar:male']);
+    expect(activePacks(state(), 'female', new Set(['kaslar']))).toHaveLength(0);
+    expect(activePacks(state(['kaslar:male']), 'male', new Set(['kaslar']))).toHaveLength(0);
   });
 });

@@ -11,7 +11,7 @@ yapılanları, §7 hâlâ eksik olanları listeler. §1–§6 ilk envanterdir (A
 | 1 | Panelde tek yapı: ad, Latince, bölüm, kaynak kimliği, kaynak ve lisans; liste "Modeldeki tek tek yapılar"; aramada tek yapılar; doğrudan bağlantı `#/vucut/yapi/<yapı>/e-…` | `BodyPanels.tsx`, `SearchOverlay.tsx` | |
 | 1 | Kadında erkekten uyarlanan her yapı (kemikler, kaslar, mide, yemek borusu, hipofiz, böbreküstü, diyafram, BodyParts3D gövde damarları, tüm kadın paketleri) **mora kaydırılmış renk + "Erkek referansından uyarlanmıştır"** etiketi | `palette.ts`, `sources.ts` | |
 | 2 | **Z-Anatomy dönüştürme hattı**: FBX → glTF, 72 kemik çifti üzerinden Umeyama hizalama (ortalama 4,4 mm, en büyük 21 mm), dişler/kulak yapıları için kemiğine yerel ICP (alt çene 5,7 mm, şakak 4–5 mm kaydırma, artık 0,4–2,5 mm), NC lisanslı ve lisansı belirsiz parçaların otomatik dışlanması, yumuşak normaller, meshopt sıkıştırma | `assets-pipeline/zanatomy-*.ts` | Kadın paketleri temel modeldeki kadın kemik/kaslarıyla aynı erkek → kadın eklem uyumundan geçer |
-| 2 | **İsteğe bağlı paketler (.khpack)**: dosyadan kurulur; manifest + lisans + SHA-256 denetlenir, özet uygulamaya gömülü resmi listeyle (`packs.generated.ts`) eşleşmezse kurulmaz; IndexedDB'de saklanır, internetsiz çalışır; aç/kapa, kaldır. Uygulamanın internet izni yok, değişmedi | `anatomy/packs.ts`, Gizlilik ve veriler → Anatomi paketleri | Paketler APK'ya girmez; derlemede ayrı ek ve `apk-son` sürümünde ayrı dosya |
+| 2 | **Anatomi paketleri (.khpack)**: 1.0.64'ten beri uygulamayla gelir, dosyadan da kurulabilir; manifest + lisans + SHA-256 denetlenir, özet uygulamaya gömülü resmi listeyle (`packs.generated.ts`) eşleşmezse kurulmaz; IndexedDB'de saklanır, internetsiz çalışır; aç/kapa, kaldır. Uygulamanın internet izni yok, değişmedi | `anatomy/packs.ts`, Gizlilik ve veriler → Anatomi paketleri | Paketler APK'nın içindedir (≈ 26 MB); büyük olanlar ilgili yapı açılınca okunur |
 | 2 | Paket etkinken yerini aldığı temel yapılar gizlenir (bölgesel kaslar, şematik sinirler, şematik kol-bacak damarları, şematik tiroid, şematik dış/orta kulak); paket yüklenene kadar temel model görünür | `useModels.ts` | Sistem bazlı yükleme: paket yalnız kurulu ve açıkken yüklenir |
 | 2 | **Organı vücuttan ayır** (araç çubuğu / D tuşu): odaktaki yapı vücudun önüne taşınır, kamera kadrajlar | `BodyScene.tsx`, `Explorer.tsx` | |
 | 3 | 6 sistem paketi × 2 vücut (aşağıda) | `anatomy-packs/` | |
@@ -270,6 +270,9 @@ kaynaklar kullanılmaz ve listede "doğrulanamadı" olarak kalır.
 ---
 
 ## 9. Depolama: isteğe bağlı paketler
+
+> **Güncelleme (1.0.64):** Paketler artık APK'nın içindedir. Gömülü tıbbi modeller APK'yı zaten ≈ 290 MB'a çıkardığından
+> 26 MB'lık paketleri ayrı indirtmenin yararı kalmadı. Aşağıdaki metin eski kararın kaydıdır.
 
 Karar: temel APK küçük kalsın, yüksek çözünürlüklü modeller isteğe bağlı paket olsun ve bir kez
 indirildikten sonra çevrimdışı çalışsın.

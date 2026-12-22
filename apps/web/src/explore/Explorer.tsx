@@ -1,4 +1,4 @@
-import {isTour} from '../explore/organTours';
+import { bodyFor } from '../lib/bodyChoice';
 import { type ComponentType, type LazyExoticComponent, type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls, type CameraControlsImpl } from '@react-three/drei';
@@ -182,7 +182,6 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     loadSex(vault).then(setSex, () => undefined);
   }, [vault]);
 
-  const body: BodyModel = bodyPref === 'auto' ? (sex === 'female' ? 'female' : 'male') : bodyPref;
   const switchBody = useCallback((b: BodyModel) => setBodyPref(b), [setBodyPref]);
 
   /* ---------------------------------------------------------- rota → seviye */
@@ -196,6 +195,9 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   const interiorStructure = interiorDef ? structureOfInterior(interiorDef) : undefined;
   // İçeri girilirken (geçiş sürerken) vücut sahnesi girilen organa odaklı kalır.
   const structure = route.name === 'body' ? (route.structure && structureById.has(route.structure) ? route.structure : undefined) : route.name === 'interior' ? interiorStructure : fromStructure;
+  // Yalnız bir cinsiyette bulunan yapı (ör. rahim, prostat) o vücutta açılır. Kullanıcı vücudu kendisi seçtiyse
+  // vücut haritası seçimine uyar ve "bu vücutta yok" der; iç görünümde yapı yine kendi vücudunda gösterilir.
+  const body: BodyModel = bodyPref === 'auto' || route.name === 'interior' ? bodyFor(structure, bodyPref, sex) : bodyPref;
   const routePart = route.name === 'body' ? route.part : undefined;
   const system: SystemId | undefined = route.name === 'body' && isSystemId(route.system) ? route.system : undefined;
   const focusTest = route.name === 'body' && route.focus && testByKey.has(route.focus) ? route.focus : undefined;
@@ -206,7 +208,8 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   useEffect(() => {
     if (wantMuscles) setMusclesRequested(true);
   }, [wantMuscles]);
-  const models = useModels(body, musclesRequested);
+  const packFocus = useMemo(() => (structure ? [structure] : system ? structuresOfSystem(system, body) : focusTest ? (testByKey.get(focusTest)?.structures ?? []) : []), [structure, system, focusTest, body]);
+  const models = useModels(body, musclesRequested, packFocus);
   const allParts = useMemo(() => [...models.parts, ...models.schematic], [models.parts, models.schematic]);
   const rawBoxes = useMemo(() => structureBoxes(allParts), [allParts]);
   // Doğrudan bir iç dünya adresiyle açılınca önce organ 3B vücutta gösterilir, sonra kamera içine dalar.
@@ -216,8 +219,11 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   // kalınır, prosedürel sahneye geçilmez. Duvar, doku ve hücre ancak "Daha derine in" ile gelir.
   // Kesit yalnız gerçek modeli olan yapılarda (şematik çizimin — ör. paketsiz kulak, tiroid — kesiti anlamsız)
   const realStructures = useMemo(() => new Set(models.parts.map((p) => p.structure)), [models.parts]);
-  // Dış modelin kesiti yalnızca bölge seçimi için kullanılır.
-  const section = !!lv && !holding && lv.level === 'region' && sectionable(interiorStructure) && rawBoxes.has(interiorStructure);
+  // Aynı basamağın şematik (hareketli) iç sahnesi isteğe bağlıdır: "Şematik iç görünüm" düğmesi. Başka organa geçince kesite dönülür.
+  const [schematicOf, setSchematicOf] = useState<string | null>(null);
+  const canSection = !!lv && (lv.level === 'interior' || lv.level === 'region') && sectionable(interiorStructure) && rawBoxes.has(interiorStructure);
+  const schematicInside = canSection && schematicOf === lv?.def.organId;
+  const section = canSection && !holding && !schematicInside;
   // Kesit yalnız gerçek modelde; şematik çizimde (paketsiz kulak, tiroid) organ dıştan gösterilir ve paket önerilir.
   const sectionCut = section && realStructures.has(interiorStructure!);
   const sceneKey = inside ? `inside:${inside.scene}` : lv && !holding && !section ? lv.sceneKey : 'body';
@@ -877,7 +883,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     const insides = insidesOf(cloud.structure);
     const scene = insides[0];
     const interior = interiorForStructure(cloud.structure, cloudPart?.def?.key);
-    const enterInterior = interior ? { key: 'icine-gir', label: 'İçine gir', sub: interior.name, primary: true, onClick: () => (setCloud(null), go(isTour(interior.organId)?{name:'atlas',id:interior.organId,step:1}:{ name: 'interior', id: interior.organId })) } : null;
+    const enterInterior = interior ? { key: 'icine-gir', label: 'İçine gir', sub: interior.name, primary: true, onClick: () => (setCloud(null), go({ name: 'interior', id: interior.organId })) } : null;
     const imaging = studies ? studiesForStructure(cloud.structure, studies) : [];
     const openPanel = (tab: OrganTab) => {
       setCloud(null);
@@ -1315,14 +1321,14 @@ export function Explorer({ route }: { route: ExploreRoute }) {
 
       {section && !sectionCut && !immersive && (
         <div className="pointer-events-auto absolute bottom-24 left-4 z-20 max-w-xs rounded-xl border border-ink-600/70 bg-ink-950/80 p-3 text-xs text-fg-muted backdrop-blur md:bottom-6 md:left-6" data-testid="section-note">
-          Bu yapının temel modeli şematik bir çizimdir; kesiti gerçek anatomiyi göstermez. Gerçek iç yapısı (kıkırdaklar, kemikçikler, bez lobları) isteğe bağlı <strong className="text-fg">Baş-boyun</strong> anatomi paketiyle gelir.
+          Bu yapının temel modeli şematik bir çizimdir; kesiti gerçek anatomiyi göstermez. Gerçek iç yapısı (kıkırdaklar, kemikçikler, bez lobları) <strong className="text-fg">Baş-boyun</strong> anatomi paketindedir; paket kapalı ya da henüz yükleniyor.
           <button type="button" className="mt-1.5 block text-accent underline" onClick={() => go({ name: 'privacy' })}>
             Anatomi paketleri →
           </button>
         </div>
       )}
       {lv && !immersive && (
-        <LevelDock view={lv} actions={lvActions} onAction={(a: LevelAction) => a.to && go(routeOf(lv.def, a.to))} accent={accent} onSize={onCover} personal={lvPersonal} label={lvLabel} busy={busy} picked={pickedInfo} personal3D={lvPersonal3D} />
+        <LevelDock view={lv} actions={lvActions} onAction={(a: LevelAction) => a.to && go(routeOf(lv.def, a.to))} accent={accent} onSize={onCover} view2={canSection ? { schematic: schematicInside, onToggle: () => setSchematicOf(schematicInside ? null : lv.def.organId) } : null} personal={lvPersonal} label={lvLabel} busy={busy} picked={pickedInfo} personal3D={lvPersonal3D} />
       )}
 
       {cloudData && bodyUi && <OrganCloud data={cloudData} refs={cloudRefs} accent={accent} onClose={() => setCloud(null)} />}

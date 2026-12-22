@@ -69,7 +69,7 @@ with sync_playwright() as p:
     check(page.evaluate("document.documentElement.dataset.theme") == "dark", "varsayılan tema koyu (lacivert/cyan)")
 
     # ---------------------------------------------------------------- Telefon: gezinme → Simülasyon
-    page.get_by_role("navigation", name="Ana gezinme").get_by_role("button", name="Daha").click()
+    page.locator("header").get_by_role("button", name="Daha fazla").locator("visible=true").click()
     more = page.locator("dialog[open]")
     more.get_by_text("Simülasyon", exact=True).click()
     page.get_by_test_id("simlab-list").wait_for()
@@ -233,7 +233,7 @@ with sync_playwright() as p:
     page.goto(URL + "#/sim/asit-baz/met-asidoz")
     wait_attr(page, "scenario", "met-asidoz")
     check(abs(metric(page, "pco2") - 25.6) < 0.6 and metric(page, "ph") > metric(page, "ph0"), "asit-baz: solunumsal telafi Winter formülüne ulaşıyor, pH kısmen düzeliyor")
-    nav = page.get_by_role("complementary").get_by_role("navigation", name="Ana gezinme")
+    nav = page.locator("nav[aria-label='Laboratuvar sayfaları']").locator("visible=true")
     check(nav.locator("a[aria-current=page]").inner_text().strip() == "Simülasyon", "masaüstü: gezinmede 'Simülasyon' etkin")
     page.screenshot(path=SHOTS / "sim-06-asit-baz-masaustu.png", full_page=True)
     nav.get_by_role("link", name="Anatomi Laboratuvarı").click()

@@ -9,6 +9,8 @@ old='--old' in sys.argv
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv("CHROME_PATH"),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  page=browser.new_page(viewport={'width':390,'height':844}, reduced_motion="reduce")
+ # Sade ana ekran (ayar): üç düğmeli başlangıç
+ page.add_init_script("localStorage.setItem('kh.setting.homeStyle','\"simple\"')")
  page.on('pageerror',lambda e:print('ERROR',e))
  page.goto(url)
  page.fill('#pass','test-only-long-password')
@@ -27,7 +29,7 @@ with sync_playwright() as p:
  if old:sys.exit()
  page.set_viewport_size({'width':390,'height':844})
  def tap(label):
-  b=page.get_by_text(label,exact=True).first
+  b=page.get_by_text(label,exact=True).locator('visible=true').first
   b.wait_for()
   b.click()
   print('tap',label,flush=True)
@@ -48,7 +50,7 @@ with sync_playwright() as p:
   page.set_viewport_size({'width':w,'height':820})
   photo('result'+str(w))
   assert '8,2' in page.locator('main').inner_text()
- tap('Vücutta göster · Karaciğer')
+ tap('Normal işleyişi gör · Karaciğer')
  page.locator('canvas[data-drawn=liver]').wait_for()
  assert '8,2' in page.locator('main').inner_text()
  tap('Ayrıntılı eğitim turu')
@@ -70,7 +72,6 @@ with sync_playwright() as p:
    tap(name)
    drawn(key,i)
   tap('Başka organ seç')
- tap('Daha fazla')
  tap('Ana Ekran')
  tap('Vücudu keşfet')
  tap('Kalp')

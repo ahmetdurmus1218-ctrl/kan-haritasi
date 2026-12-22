@@ -11,11 +11,15 @@ import {interiorForStructure} from '../lib/anatomyNav';
 import {coverage,isTour,tours} from '../explore/organTours';
 import {TourScene} from '../explore/TourScene';
 import {ChevronRightIcon} from '../components/icons';
+import OrganStage from '../components/OrganStage';
+import {useBody} from '../lib/bodyChoice';
+import {organInfo} from '../anatomy/organs';
 
 export default function Atlas({id,step,link}:{id?:string;step:number;link?:Link}){
  const [advanced,setAdvanced]=useState(false)
  const [search,setSearch]=useState('');
  const [playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const body=useBody(id);
  const selected=id && structureById.get(id);
  if(!id || !selected){
   const found=STRUCTURES.filter(s=>s.nameTr.toLocaleLowerCase('tr').includes(search.trim().toLocaleLowerCase('tr')));
@@ -25,7 +29,7 @@ export default function Atlas({id,step,link}:{id?:string;step:number;link?:Link}
    {([true,false] as const).map(guided=>{
      const list=found.filter(s=>workingId(s.id)===guided);
      return list.length ? <section className="mb-5" key={String(guided)}>
-       <h2 className="mb-2 text-sm text-fg-muted">{guided?'Normal işleyiş':'Diğer organ ve yapılar'}</h2>
+       <h2 className="mb-2 text-sm text-fg-muted">{guided?'Normal işleyiş (hareketli)':'3B organ ve yapılar'}</h2>
        <div className="surface divide-y divide-ink-700">{list.map(s=>
         <button key={s.id} className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left" onClick={()=>go({name:'atlas',id:s.id})}>{s.nameTr}<ChevronRightIcon size={16}/></button>)}</div>
      </section>:null;
@@ -43,7 +47,7 @@ export default function Atlas({id,step,link}:{id?:string;step:number;link?:Link}
  return <div className="mx-auto max-w-lg px-4 py-4">
    <div className="flex items-center justify-between gap-2"><h1 className="text-2xl font-semibold">{selected.nameTr}</h1>
      {guide&&<span className="text-sm text-fg-muted">{step+1} / 4</span>}</div>
-   <p className="mb-3 mt-1 text-xs text-fg-muted">Eğitim şeması · Kişisel görüntü değildir.</p>
+   <p className="mb-3 mt-1 text-xs text-fg-muted">{guide?'Eğitim şeması':`3B referans modeli · ${body==='female'?'kadın':'erkek'} vücudu`} · Kişisel görüntü değildir.</p>
    {isTour(id)&&info ? <>
      <div className="relative h-[min(40svh,86vw,380px)] overflow-hidden rounded-3xl" style={{background:'radial-gradient(ellipse at 50% 45%,#203e4d,#07131d)'}}>
        <TourScene id={id} step={step} playing={playing}/>
@@ -52,11 +56,15 @@ export default function Atlas({id,step,link}:{id?:string;step:number;link?:Link}
      <div className="my-4 flex gap-1" aria-hidden>{[0,1,2,3].map(i=><div key={i} className={'h-1 flex-1 rounded '+(i<=step?'bg-accent':'bg-ink-600')}/>)}</div>
      <article aria-live="polite"><h2 className="text-xl font-semibold">{info[0]}</h2><p className="mt-2 min-h-20 leading-relaxed text-fg-muted">{info[1]}</p></article>
      <button className="btn-primary my-3 min-h-14 w-full" onClick={()=>step<3?go({name:'atlas',id,step:step+1}):go({name:'atlas'})}>{['İçine gir','Nasıl çalışır?','Hücreye yaklaş','Başka organ seç'][step]}</button>
-   </>:<article className="surface my-5 p-5">
-     <h2 className="text-lg font-semibold">{def?.name ?? selected.nameTr}</h2>
-     <p className="mt-3 leading-relaxed">{def?.summary ?? 'Bu iç katman henüz yok.'}</p>
-     {def&&<button className="btn-primary mt-5 min-h-14 w-full" onClick={enter}>İçine gir</button>}
-   </article>}
+   </>:<>
+     {link&&<div className="mb-3 rounded-xl bg-ink-800 p-3 text-sm break-words"><span className="text-accent">{link.source}</span><p>{link.line}</p>
+      <p className="mt-1 text-xs text-fg-muted">{link.part&&link.where?`${link.where} vurgulandı.`:'Genel bağlantı gösteriliyor.'} Bu veri tek başına organının nasıl çalıştığını göstermez.</p></div>}
+     <div className="relative h-[min(48svh,100vw,460px)] overflow-hidden rounded-3xl" style={{background:'radial-gradient(ellipse at 50% 45%,#16303d,#07131d)'}}><OrganStage key={id} structure={id} part={link?.part} body={body}/></div>
+     <article className="my-3"><p className="leading-relaxed">{selected.blurb}</p>
+      {organInfo(id)&&<p className="mt-2 text-sm leading-relaxed text-fg-muted"><strong className="text-fg">Nerede?</strong> {organInfo(id)!.location}</p>}</article>
+     {def&&<button className="btn-primary mb-1 min-h-14 w-full" onClick={enter}>İçine gir</button>}
+     <button className="btn-ghost min-h-12 w-full" onClick={()=>go({name:'atlas'})}>Başka organ seç</button>
+   </>}
    <details><summary className="min-h-12 py-3 text-sm text-accent">Konum ve ayrıntılı katmanlar</summary>
     <button className="btn-ghost min-h-12" onClick={()=>go({name:'body',structure:id})}>Dış görünümü vücutta aç</button>
     {def&&layers.map((s,i)=><button key={s.step} className="block min-h-14 w-full border-b border-ink-700 py-2 text-left" onClick={()=>go({name:'interior',id:def.organId,stage:i+1})}>{def.stages[i]?.title}<span className="block text-xs text-fg-muted">{s.label}</span></button>)}
@@ -65,6 +73,7 @@ export default function Atlas({id,step,link}:{id?:string;step:number;link?:Link}
 }
 
 function Working({id,name,link,advanced}:{id:Tour|Mechanism;name:string;link?:Link;advanced:()=>void}){
+ const body=useBody(id)
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  const [playing,setPlaying]=useState(!reduce)
  const [near,setNear]=useState(!!link)
@@ -83,13 +92,13 @@ function Working({id,name,link,advanced}:{id:Tour|Mechanism;name:string;link?:Li
    <p className="mt-1 text-xs text-fg-muted">{link.focus?'Adı geçen yapının normal hareketi gösteriliyor.':'Genel bağlantı gösteriliyor.'} Bu veri tek başına organının nasıl çalıştığını göstermez.</p></div>}
   <div data-cycle={id} className="relative h-[min(43svh,91vw,420px)] overflow-hidden rounded-3xl" style={{background:'radial-gradient(ellipse at 42% 45%,#37252a,#090f19 76%)'}}>
    {id==="heart"&&<span data-phase className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl bg-black/60 px-3 py-1 text-xs text-white"/>}
-   <WorkingScene id={id} focus={focus} playing={playing} near={near} reduce={reduce}/>
+   <WorkingScene id={id} focus={focus} playing={playing} near={near} reduce={reduce} body={body}/>
    <button className="absolute bottom-2 left-2 min-h-11 rounded-2xl bg-black/60 px-4 text-sm text-white" onClick={()=>setPlaying(!playing)}>{playing?'Duraklat':'Oynat'}</button>
    <button className="absolute bottom-2 right-2 min-h-11 rounded-2xl bg-black/60 px-4 text-sm text-white" onClick={()=>setNear(!near)}>{near?'Genel görünüm':'Yaklaş'}</button>
   </div>
   <article className="my-3" aria-live="polite"><h2 className="text-lg font-semibold">{label}</h2><p className="mt-1 text-sm leading-relaxed">{explanation}</p></article>
   {id==='heart'&&<details className="mb-1"><summary className="min-h-11 py-3 text-accent">Kapakları incele</summary><div className="grid grid-cols-2 gap-2">{(Object.keys(valves) as Valve[]).map(v=><button key={v} className="surface min-h-12 text-sm" onClick={()=>{setFocus(v);setNear(true)}}>{valves[v]}</button>)}</div></details>}
-  <p className="text-xs leading-relaxed text-fg-muted">{id==='heart'?'HuBMAP HRA · CC BY 4.0 · Uyarlanmış referans kesiti. Kapak hareketleri ve akış temsili.':'Akış yolları ve hareketler temsilidir. Kişisel görüntü değildir.'}</p>
+  <p className="text-xs leading-relaxed text-fg-muted">{id==='heart'?'HuBMAP HRA · CC BY 4.0 · Uyarlanmış referans kesiti. Kapak hareketleri ve akış temsili.':`${body==='female'?'Kadın':'Erkek'} 3B referans modeli (HuBMAP HRA, BodyParts3D, Z-Anatomy). Akış yolları ve hareketler temsilidir. Kişisel görüntü değildir.`}</p>
   <button className="btn-primary mt-4 min-h-12 w-full" onClick={()=>go({name:'atlas'})}>Başka organ seç</button>
   <button className="btn-ghost mt-1 min-h-12 w-full" onClick={advanced}>{isTour(id)?'Ayrıntılı eğitim turu':'İçine gir'}</button>
  </div>

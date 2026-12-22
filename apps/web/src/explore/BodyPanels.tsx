@@ -1,4 +1,3 @@
-import {isTour} from '../explore/organTours';
 import { GRAPH, interiorArchetype, type InteriorArchetype } from '@kh/analysis';
 import { useState } from 'react';
 import { type Interpretation, PROCESSES, type PartDef, type ProcessId, type SystemId, TESTS, formatNumber, partDef, partsOf, structureById, systemById, testByKey } from '@kh/catalog';
@@ -212,8 +211,8 @@ export function BodyIntroPanel({
       )}
       <p className="mt-8 text-[11px] leading-relaxed text-fg-faint">
         Modeller: HuBMAP İnsan Referans Atlası (CC BY 4.0) ve BodyParts3D (DBCLS, CC BY-SA 2.1 JP); erkek ve kadın referans vücutları. Senin vücudunun
-        taraması değildir. Temel modelde tiroid, kulak, kol-bacak damarları ve periferik sinirler şematiktir; isteğe bağlı anatomi paketleri (Z-Anatomy, CC BY-SA
-        4.0) kurulunca gerçek modelleri ve tek tek kaslar, eklemler, lenf düğümleri gelir. Kadında erkek referansından uyarlanan yapılar ayrı renkle işaretlidir.{' '}
+        taraması değildir. Tiroid, kulak, kol-bacak damarları, periferik sinirler, tek tek kaslar, eklemler ve lenf düğümleri uygulamayla gelen anatomi paketlerindendir
+        (Z-Anatomy, CC BY-SA 4.0); iç kulak şematiktir. Kadında erkek referansından uyarlanan yapılar ayrı renkle işaretlidir.{' '}
         <button type="button" className="underline underline-offset-2 hover:text-fg-muted" onClick={() => go({ name: 'privacy' })}>
           Anatomi paketleri
         </button>
@@ -487,11 +486,11 @@ export function OrganPanel({
                     ? 'Anatomi paketi modeli (Z-Anatomy); paketin kapsamadığı kısımlar şematik.'
                     : 'Ayrıntılı model: anatomi paketi (Z-Anatomy).'
                   : s.asset === 'pack'
-                    ? 'Bu yapının modeli isteğe bağlı bir anatomi paketiyle gelir; paket kurulu değil ya da kapalı.'
+                    ? 'Bu yapının modeli bir anatomi paketinde; paket yükleniyor ya da kapalı.'
                     : s.schematic
-                      ? 'ŞEMATİK: temel modelin kaynaklarında yok; konumu basit şekillerle gösteriliyor (anatomi paketiyle gerçek model gelir).'
+                      ? 'ŞEMATİK: konumu basit şekillerle gösteriliyor; gerçek model anatomi paketinde (yükleniyor ya da kapalı).'
                       : s.approximate
-                        ? 'ŞEMATİK: yolları kemiklere göre yaklaşık çizildi (anatomi paketiyle gerçek model gelir).'
+                        ? 'ŞEMATİK: yolları kemiklere göre yaklaşık çizildi; gerçek model anatomi paketinde (yükleniyor ya da kapalı).'
                         : '',
               ]
                 .filter(Boolean)
@@ -540,7 +539,7 @@ export function OrganPanel({
 
       {!part && interior && (
         <div className="mb-4 space-y-1.5">
-          <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go(isTour(interior.organId)?{name:'atlas',id:interior.organId,step:1}:{ name: 'interior', id: interior.organId })} />
+          <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go({ name: 'interior', id: interior.organId })} />
           <p className="text-[11px] leading-relaxed text-fg-faint">Organın kendi iç dünyası: {INTERIOR_HINT[interiorArchetype(interior)]}. Eğitimsel · Temsili anatomi.</p>
         </div>
       )}
@@ -593,7 +592,7 @@ export function OrganPanel({
           </p>
           {isVessel && !part.def && !part.element && <p className="text-xs text-fg-faint">Kaynak adı: {part.raw}</p>}
           <ElementSource part={part} />
-          {interior && <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go(isTour(interior.organId)?{name:'atlas',id:interior.organId,step:1}:{ name: 'interior', id: interior.organId })} />}
+          {interior && <EnterButton accent={accent} label={`İçine gir · ${interior.name}`} onClick={() => go({ name: 'interior', id: interior.organId })} />}
           {insides[0] && (
             <button type="button" className="text-xs text-accent underline-offset-4 hover:underline" onClick={() => onEnter(insides[0]!)}>
               Daha derine in · {INSIDE[insides[0]].title}

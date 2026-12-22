@@ -1,15 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { anatomyPacksPlugin } from './vite-plugins/anatomyPacks.ts';
 import { securityPlugin, serviceWorkerPlugin } from './vite-plugins/security.ts';
+
+/** Sürüm numarası APK ile aynı dosyadan (apps/android/version.properties). */
+const build = /^build=(\d+)/m.exec(readFileSync(new URL('../android/version.properties', import.meta.url), 'utf8'))?.[1];
 
 export default defineConfig({
   // Göreli yollar: GitHub Pages alt dizini ve Android WebViewAssetLoader için.
   base: './',
-  plugins: [react(), tailwindcss(), securityPlugin(), serviceWorkerPlugin()],
+  plugins: [react(), tailwindcss(), securityPlugin(), serviceWorkerPlugin(), anatomyPacksPlugin()],
   define: {
-    // Hakkında ekranında gösterilen derleme numarası (Actions çalıştırma numarası; yerelde "yerel").
-    __KH_BUILD__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ? `1.0.${process.env.GITHUB_RUN_NUMBER}` : 'yerel'),
+    // Hakkında ekranında gösterilen sürüm.
+    __KH_BUILD__: JSON.stringify(build ? `1.0.${build}` : 'yerel'),
   },
   build: {
     target: 'es2022',

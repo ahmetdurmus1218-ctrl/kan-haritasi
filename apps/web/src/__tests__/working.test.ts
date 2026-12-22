@@ -18,3 +18,24 @@ it('yalnız tek ve açık kapak ifadesi yapısal odak verir',()=>{
 it('başlık yerine bulgu cümlesini açar',()=>{
  expect(reference('EKOKARDİYOGRAFİ RAPORU\nKalp boyutları normal.')?.line).toBe('Kalp boyutları normal.')
 })
+
+it('rapor cümlesini adı geçen organa bağlar',()=>{
+ const cases:[string,string][]=[
+  ['Böbreküstü bezleri olağandır.','adrenals'],['Sağ sürrenal bezde 12 mm nodül izlendi.','adrenals'],['Sol böbrekte 6 mm taş izlendi.','kidneys'],
+  ['Aort yetmezliği hafif derecededir.','heart'],['Pulmoner darlık izlenmedi.','heart'],['Safra kesesinde 8 mm taş izlendi.','gallbladder'],
+  ['Tiroid sağ lobda 9 mm nodül izlendi.','thyroid'],['Mide antrumunda hiperemi izlendi.','stomach'],['Dalak boyutu artmıştır.','spleen'],
+  ['Pankreas başında kistik lezyon.','pancreas'],['Sol frontal lobda gliozis odağı izlendi.','brain'],['Prostat hacmi artmıştır.','prostate'],
+  ['Uterusta 3 cm miyom izlendi.','uterus'],['Sağ overde kist izlendi.','ovaries'],['Mesane duvarı kalınlaşmıştır.','urinary-tract'],
+  ['Sigmoid kolonda polip izlendi.','large-intestine'],['L4-L5 düzeyinde disk protrüzyonu izlendi.','spinal-cord'],['Medial menisküste yırtık izlendi.','knee'],
+  ['Karaciğer parankiminde yağlanma izlendi.','liver'],['Sağ akciğer alt lobda nodül izlendi.','lungs'],['Sol ventrikül hipertrofisi mevcut.','heart']]
+ for(const [text,id] of cases)expect([text,reference(text)?.id]).toEqual([text,id])
+})
+it('sıralı kapak ifadesinde tek kapağa odaklanmaz, "triküspid" yazımını tanır',()=>{
+ for(const text of ['Mitral ve triküspit yetmezlik izlendi.','Mitral, aort ve triküspid kapaklar doğal.']){expect(reference(text)?.id).toBe('heart');expect(reference(text)?.focus).toBeUndefined()}
+ expect(reference('Hafif triküspid yetersizliği.')?.focus).toBe('tricuspid')
+ expect(reference('Aort darlığı izlendi.')?.focus).toBe('aortic-valve')
+})
+it('önce dikkat çeken cümleyi seçer, tanımadığı metinde bağlantı vermez',()=>{
+ expect(reference('Karaciğer boyutu normaldir. Safra kesesinde taş izlendi.')?.id).toBe('gallbladder')
+ expect(reference('Hasta kontrol için geldi.')).toBeUndefined()
+})

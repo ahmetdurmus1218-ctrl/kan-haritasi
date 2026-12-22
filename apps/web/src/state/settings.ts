@@ -16,9 +16,11 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   /** Keşfet ekranındaki vücut modeli: auto = profildeki cinsiyete göre (belirtilmemişse erkek). */
   bodyModel: 'auto' | 'male' | 'female';
+  /** Ana ekran: full = 3B vücut ve özet; simple = yalnız üç düğme. */
+  homeStyle: 'full' | 'simple';
 }
 
-const DEFAULTS: Settings = { autoLockMinutes: 5, unlockFailures: 0, unlockBlockedUntil: 0, deviceUnlockWanted: false, profileSex: 'unspecified', theme: 'dark', bodyModel: 'auto' };
+const DEFAULTS: Settings = { autoLockMinutes: 5, unlockFailures: 0, unlockBlockedUntil: 0, deviceUnlockWanted: false, profileSex: 'unspecified', theme: 'dark', bodyModel: 'auto', homeStyle: 'full' };
 const PREFIX = 'kh.setting.';
 
 export const AUTO_LOCK_OPTIONS: Settings['autoLockMinutes'][] = [0, 1, 5, 15];
@@ -38,6 +40,7 @@ export function readSetting<K extends keyof Settings>(key: K): Settings[K] {
     if (key === 'deviceUnlockWanted') return (typeof value === 'boolean' ? value : DEFAULTS[key]) as Settings[K];
     if (key === 'theme') return (['system', 'light', 'dark'].includes(value as string) ? value : DEFAULTS[key]) as Settings[K];
     if (key === 'bodyModel') return (['auto', 'male', 'female'].includes(value as string) ? value : DEFAULTS[key]) as Settings[K];
+    if (key === 'homeStyle') return (['full', 'simple'].includes(value as string) ? value : DEFAULTS[key]) as Settings[K];
     if (key === 'profileSex') return (['unspecified', 'female', 'male'].includes(value as string) ? value : DEFAULTS[key]) as Settings[K];
     return (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : DEFAULTS[key]) as Settings[K];
   } catch {

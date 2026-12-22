@@ -24,6 +24,7 @@ export function LevelDock({
   busy,
   picked,
   personal3D,
+  view2,
 }: {
   view: LevelView;
   actions: LevelAction[];
@@ -38,6 +39,8 @@ export function LevelDock({
   picked?: { name: string; text: string } | null;
   /** Organ gerçek kişisel bölütlemeden geliyorsa: etiket, yapılar (hacimle) ve gerçek görüntüye dönüş. */
   personal3D?: { label: string; detail: string; onOpen?: () => void } | null;
+  /** Gerçek modelin kesiti ile hareketli şematik iç sahne arasında geçiş (yalnız gerçek modeli olan organlarda). */
+  view2?: { schematic: boolean; onToggle: () => void } | null;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
@@ -95,8 +98,13 @@ export function LevelDock({
         )}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="rounded-full border border-accent/40 bg-accent/[0.06] px-2 py-0.5 text-accent" data-testid="interior-label">
-            {label} · {layerLabel(view.scene,view.level,view.micro)}
+            {view2 && !view2.schematic ? 'Eğitimsel · Gerçek 3B modelin kesiti' : <>{label} · {layerLabel(view.scene,view.level,view.micro)}</>}
           </span>
+          {view2 && (
+            <button type="button" className="min-h-8 rounded-full border border-ink-600 px-3 py-1 text-fg-muted transition hover:text-fg disabled:opacity-50" data-testid="section-toggle" aria-pressed={view2.schematic} disabled={busy} onClick={view2.onToggle}>
+              {view2.schematic ? 'Gerçek kesite dön' : 'Şematik iç görünüm'}
+            </button>
+          )}
           {busy && (
             <span className="flex items-center gap-1.5 rounded-full border border-ink-600 px-2 py-0.5 text-fg-muted" role="status" aria-live="polite">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: accent }} aria-hidden="true" />

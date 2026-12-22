@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,7 +8,8 @@ plugins {
 
 fun env(name: String): String? = System.getenv(name)?.takeUnless { it.isBlank() }
 
-val runNumber = if (env("GITHUB_WORKFLOW") == "Kan Haritasi private APK") 63 else env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// Tek sürüm kaynağı (web arayüzü ve iş akışları da aynı dosyayı okur).
+val buildNumber = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }.getProperty("build").trim().toInt()
 
 // Web çekirdeği (apps/web/dist) APK'ya varlık olarak kopyalanır. Önce `pnpm build` gerekir.
 val webDist = rootProject.file("../web/dist")
@@ -36,8 +39,8 @@ android {
         // setUserAuthenticationParameters için gereken en düşük sürüm.
         minSdk = 30
         targetSdk = 35
-        versionCode = runNumber
-        versionName = "1.0.$runNumber"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
         buildConfigField("boolean", "WEB_DEBUG", (project.findProperty("webDebug") == "true").toString())
     }
 

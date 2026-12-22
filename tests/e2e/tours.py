@@ -11,10 +11,12 @@ organs={'Mide':'stomach','İnce bağırsak':'small-intestine','Safra kesesi ve s
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv("CHROME_PATH"),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  page=browser.new_page(viewport={'width':390,'height':820},reduced_motion='reduce')
+ # Sade ana ekran (ayar): üç düğmeli başlangıç
+ page.add_init_script("localStorage.setItem('kh.setting.homeStyle','\"simple\"')")
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  def tap(name):
-  page.get_by_text(name,exact=True).first.click()
+  page.get_by_text(name,exact=True).locator('visible=true').first.click()
  def start():
   page.get_by_test_id('home').wait_for()
   tap('Vücudu keşfet')
@@ -47,13 +49,15 @@ with sync_playwright() as p:
    photo(key+str(step))
   tap('‹ Geri')
   page.locator(f'canvas[data-drawn="{key}-2"]').wait_for()
-  tap('Daha fazla')
-  page.get_by_text('Ana Ekran',exact=True).first.click()
+  tap('Ana Ekran')
   page.get_by_test_id('home').wait_for()
  for label,key,route in [('Kalın bağırsak','large-intestine',[('','haustra'),('forward','haustra'),('forward','haustra'),('wall','wall')]),('Pankreas','pancreas',[('','duct'),('forward','islet'),('forward','duct'),('forward','islet')])]:
   start()
   tap(label)
   tap('İçine gir')
+  a,_=settle(page,120,want={'interior':key})
+  # Önce gerçek modelin kesiti gelir; hareketli şematik iç görünüm düğmeyle açılır
+  page.get_by_test_id('section-toggle').click()
   a,_=settle(page,120,want={'interior':key})
   for n,(act,mesh) in enumerate(route):
    if act:a=action(page,act)

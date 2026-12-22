@@ -363,7 +363,7 @@ export function PrivacyPage() {
       </div>
 
       <Section title="Hakkında ve lisanslar">
-        <p className="text-sm text-fg-muted">Kullanılan açık kaynak bileşenler, 3D model kaynakları (HuBMAP CC BY 4.0, BodyParts3D CC BY-SA 2.1 JP, isteğe bağlı paketlerde Z-Anatomy CC BY-SA 4.0) ve tıbbi uyarılar.</p>
+        <p className="text-sm text-fg-muted">Kullanılan açık kaynak bileşenler, 3D model kaynakları (HuBMAP CC BY 4.0, BodyParts3D CC BY-SA 2.1 JP, anatomi paketlerinde Z-Anatomy CC BY-SA 4.0) ve tıbbi uyarılar.</p>
         <button type="button" className="btn-ghost mt-3" onClick={() => go({ name: 'about' })}>
           Hakkında
         </button>

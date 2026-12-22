@@ -10,15 +10,16 @@ pdfmetrics.registerFont(TTFont("D","/usr/share/fonts/truetype/dejavu/DejaVuSans.
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROME_PATH'),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'])
  page=b.new_page(viewport={"width":390,"height":844})
+ # Sade ana ekran (ayar): üç düğmeli başlangıç
+ page.add_init_script("localStorage.setItem('kh.setting.homeStyle','\"simple\"')")
  errors=[]
  page.on("pageerror",lambda e:errors.append(str(e)))
  page.set_default_timeout(35000)
  page.goto(os.getenv("KH_URL","http://localhost:4173/"))
  for field in ['#pass','#confirm']:page.fill(field,"local-63-vault")
  page.check('input[type=checkbox]')
- def tap(text):page.get_by_text(text,exact=True).first.click()
+ def tap(text):page.get_by_text(text,exact=True).locator('visible=true').first.click()
  def home():
-  tap("Daha fazla")
   tap("Ana Ekran")
   page.get_by_test_id("home").wait_for()
  def photo(key):

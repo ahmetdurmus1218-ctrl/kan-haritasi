@@ -45,18 +45,13 @@ export function AnatomyPacks() {
   return (
     <div className="space-y-4 text-sm">
       <p className="text-fg-muted">
-        Temel modeller uygulamayla gelir. Ayrıntılı modeller (tek tek kaslar, eklem ve bağlar, gerçek sinir ve damar yolları, lenf düğümleri, baş-boyun) isteğe bağlı paketlerdir: paket dosyasını (
-        <span className="font-mono text-xs">anatomi-*.khpack</span>) indirip buradan kur. Kurulan paket cihazda saklanır, internetsiz çalışır. Uygulama paketleri
-        kendisi indirmez.
-      </p>
-      <p className="text-xs text-fg-faint">
-        Nereden: GitHub'daki proje sayfası → Releases → <span className="font-mono">apk-son</span> (ya da derlemenin "KanHaritasi-anatomi-paketleri" eki). Kurulumda
-        dosyanın SHA-256 özeti bu uygulama sürümüne gömülü resmi listeyle karşılaştırılır; eşleşmeyen ya da lisans bilgisi eksik paket kurulmaz.
+        Ayrıntılı modeller (tek tek kaslar, eklem ve bağlar, gerçek sinir ve damar yolları, lenf düğümleri, baş-boyun) uygulamayla gelir; indirmen ya da kurman gerekmez. Kaslar, sinirler ve damarlar
+        büyük olduğu için ilgili yapı ya da katman açılınca yüklenir. Telefonun zorlanıyorsa buradan kapatabilirsin.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-primary inline-flex items-center gap-2" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? <SpinnerIcon size={15} /> : <UploadIcon size={15} />} Paket kur
+        <button type="button" className="btn-ghost inline-flex items-center gap-2" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? <SpinnerIcon size={15} /> : <UploadIcon size={15} />} Paketi dosyadan kur
         </button>
         <span className="text-xs text-fg-faint">
           Tüm paketler: erkek {formatBytes(total('male'))}, kadın {formatBytes(total('female'))}
@@ -108,7 +103,7 @@ export function AnatomyPacks() {
                             <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={on} onChange={(e) => void setPackEnabled(key, e.target.checked)} />
                             {on ? 'Açık' : 'Kapalı'}
                           </label>
-                          <button
+                          {!inst.builtIn && <button
                             type="button"
                             className="icon-btn h-8 w-8"
                             aria-label={`${r.title} paketini kaldır`}
@@ -118,7 +113,7 @@ export function AnatomyPacks() {
                             }}
                           >
                             <TrashIcon size={14} />
-                          </button>
+                          </button>}
                         </>
                       ) : (
                         <span className="text-xs text-fg-faint">kurulu değil</span>

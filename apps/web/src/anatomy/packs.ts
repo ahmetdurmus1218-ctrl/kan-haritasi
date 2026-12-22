@@ -1,7 +1,8 @@
 /**
- * İsteğe bağlı anatomi paketleri (.khpack): ayrıntılı Z-Anatomy modelleri (kaslar, eklemler, sinirler,
- * damarlar, lenf düğümleri, baş-boyun). Uygulama internete çıkmaz: paket dosyasını kullanıcı indirir ve
- * "Paket kur" ile seçer. Kurulumda:
+ * Anatomi paketleri (.khpack): ayrıntılı Z-Anatomy modelleri (kaslar, eklemler, sinirler, damarlar, lenf
+ * düğümleri, baş-boyun). Resmi listedeki paketler uygulamanın içinde gelir (`anatomy-packs/`), kurulum
+ * gerekmez; üçgen sayısı yüksek olanlar (kaslar, damarlar, sinirler) ancak ilgili yapı açılınca okunur.
+ * Aynı paket dosyadan da kurulabilir ("Paket kur"). Kurulumda:
  *   1. ZIP açılır; manifest.json, model.glb ve ATTRIBUTION.txt bulunmalıdır.
  *   2. Manifest biçimi, vücut (erkek/kadın) ve lisans bilgileri denetlenir.
  *   3. model.glb'nin SHA-256 özeti hem manifestle hem de uygulamaya gömülü resmi listeyle
@@ -12,6 +13,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { strFromU8, unzipSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { readAppAsset } from '../lib/appAssets';
 import type { BodyModel } from './assets.generated';
 import { PACK_INDEX } from './packs.generated';
 
@@ -40,6 +42,8 @@ export interface InstalledPack {
   manifest: PackManifest;
   attribution: string;
   installedAt: string;
+  /** Uygulamayla gelen paket (dosyadan kurulmadı). */
+  builtIn?: boolean;
 }
 
 export const PACK_FORMAT = 'kh-anatomy-pack';
@@ -48,6 +52,44 @@ export const MAX_PACK_BYTES = 250 * 1024 * 1024;
 
 export const packKey = (id: string, body: BodyModel) => `${id}:${body}`;
 export const officialPack = (id: string, body: BodyModel): PackIndexEntry | undefined => PACK_INDEX.find((p) => p.id === id && p.body === body);
+
+/* ------------------------------------------------------------------ uygulamayla gelen paketler */
+
+/** Üçgen sayısı yüksek paketler: yalnız ilgili yapı ya da katman açılınca okunur (telefon belleği). */
+const ON_DEMAND: Record<string, string[]> = {
+  kaslar: ['skeletal-muscle'],
+  sinirler: ['nerves'],
+  damarlar: ['limb-vessels', 'carotid-arteries', 'abdominal-vessels', 'veins'],
+};
+/** Bu yapılar için gereken, istenince yüklenen paketler. */
+export function packsFor(structures: Iterable<string>): string[] {
+  const wanted = new Set(structures);
+  return Object.keys(ON_DEMAND).filter((id) => ON_DEMAND[id]!.some((s) => wanted.has(s)));
+}
+
+function builtInPack(e: PackIndexEntry): InstalledPack {
+  return {
+    key: packKey(e.id, e.body),
+    builtIn: true,
+    attribution: '',
+    installedAt: '',
+    manifest: {
+      format: PACK_FORMAT,
+      version: 1,
+      id: e.id,
+      body: e.body,
+      title: e.title,
+      summary: e.summary,
+      model: { path: 'model.glb', sha256: e.sha256, bytes: e.bytes, triangles: e.triangles, elements: e.elements },
+      structures: e.structures,
+      replaces: [...e.replaces],
+      schematicReplaced: [...e.schematicReplaced],
+      adapted: e.adapted,
+      sources: [{ src: 'za', name: 'Z-Anatomy', license: 'CC BY-SA 4.0', url: 'https://github.com/LluisV/Z-Anatomy' }],
+    },
+  };
+}
+export const builtInPacks = (): InstalledPack[] => PACK_INDEX.map(builtInPack);
 
 /* ------------------------------------------------------------------ depo */
 
@@ -180,6 +222,9 @@ async function refresh() {
   }
   // Uygulama güncellenip resmi liste değiştiyse eski paket kullanılmaz (özet artık doğrulanamaz).
   installed = installed.filter((p) => officialPack(p.manifest.id, p.manifest.body)?.sha256 === p.manifest.model.sha256);
+  // Dosyadan kurulmamış resmi paketler uygulamanın kendi dosyasından okunur.
+  const have = new Set(installed.map((p) => p.key));
+  installed = [...installed, ...builtInPacks().filter((p) => !have.has(p.key))];
   installed.sort((a, b) => a.key.localeCompare(b.key));
   state = { installed, disabled, ready: true };
   for (const l of listeners) l();
@@ -200,13 +245,17 @@ export function usePacks(): PacksState {
   );
 }
 
-/** Seçili vücut için etkin paketler. */
-export function activePacks(s: PacksState, body: BodyModel): InstalledPack[] {
-  return s.installed.filter((p) => p.manifest.body === body && !s.disabled.has(p.key));
+/** Seçili vücut için etkin paketler. Uygulamayla gelen büyük paketler yalnız `wanted` içindeyse. */
+export function activePacks(s: PacksState, body: BodyModel, wanted: ReadonlySet<string> = new Set()): InstalledPack[] {
+  return s.installed.filter((p) => p.manifest.body === body && !s.disabled.has(p.key) && (!p.builtIn || !(p.manifest.id in ON_DEMAND) || wanted.has(p.manifest.id)));
 }
 
 export async function packGlb(key: string): Promise<ArrayBuffer | undefined> {
-  return backend.glb(key);
+  const stored = await backend.glb(key);
+  if (stored) return stored;
+  const entry = PACK_INDEX.find((p) => packKey(p.id, p.body) === key);
+  // Uygulamanın kendi dosyası da aynı özet denetiminden geçer.
+  return entry && (await verifyPack(await readAppAsset(`anatomy-packs/${entry.file}`))).glb;
 }
 
 export async function removePack(key: string): Promise<void> {

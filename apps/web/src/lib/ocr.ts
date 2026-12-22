@@ -61,7 +61,8 @@ let listener: ((p: OcrProgress) => void) | null = null;
 let stage: OcrStage = 'core';
 let lastActivity = 0;
 let failure: string | null = null;
-let cancelled = false;
+/** releaseOcr her çağrıldığında artar: eski işçiyle başlamış okuma kapatılmış işçiye komut göndermez. */
+let epoch = 0;
 
 function report(s: OcrStage, fraction: number) {
   stage = s;
@@ -78,10 +79,10 @@ const STATUS_STAGE: Record<string, OcrStage> = {
 };
 
 /** Söz verilen iş ilerlemeden takılırsa (ya da işçi hata bildirirse) reddeder. */
-function watch<T>(p: Promise<T>): Promise<T> {
+function watch<T>(p: Promise<T>, mine: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setInterval(() => {
-      if (cancelled) {
+      if (mine !== epoch) {
         clearInterval(timer);
         reject(new OcrError('CANCELLED', stage));
       } else if (failure) {
@@ -105,7 +106,7 @@ function watch<T>(p: Promise<T>): Promise<T> {
   });
 }
 
-async function getWorker(): Promise<TesseractWorker> {
+async function getWorker(mine: number): Promise<TesseractWorker> {
   workerPromise ??= (async () => {
     report('core', 0);
     const { createWorker, OEM, PSM } = await import('tesseract.js');
@@ -126,22 +127,28 @@ async function getWorker(): Promise<TesseractWorker> {
         failure = describeFailure(err);
       },
     });
+    if (mine !== epoch) {
+      // Kurulurken belge kapatıldı: işçi bellekte kalmasın.
+      await worker.terminate().catch(() => undefined);
+      throw new OcrError('CANCELLED', 'init');
+    }
     report('init', 1);
+    workerInstance = worker;
     // user_defined_dpi: çözünürlük tahmin uyarısını önler; görseller OCR öncesi ~300 dpi'ye ölçeklenir.
     await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, preserve_interword_spaces: '1', user_defined_dpi: '300' });
-    workerInstance = worker;
     return worker;
   })();
   try {
-    return await watch(workerPromise);
+    return await watch(workerPromise, mine);
   } catch (e) {
-    await releaseOcr();
+    if (mine === epoch) await releaseOcr();
     throw e;
   }
 }
 
 /** OCR işçisini kapatır (belge ekranından çıkınca ya da takılınca bellek geri verilir). */
 export async function releaseOcr(): Promise<void> {
+  epoch++;
   const w = workerInstance;
   workerPromise = null;
   workerInstance = null;
@@ -151,7 +158,6 @@ export async function releaseOcr(): Promise<void> {
 
 /** Süren okumayı iptal eder. */
 export function cancelOcr(): void {
-  cancelled = true;
   void releaseOcr();
 }
 
@@ -167,26 +173,31 @@ export async function recognizeCanvas(
   offset: { x: number; y: number } = { x: 0, y: 0 },
   modes: Segmentation[] = ['block', 'auto'],
 ): Promise<TextItem[][]> {
-  cancelled = false;
+  const mine = epoch;
+  const alive = () => {
+    if (mine !== epoch) throw new OcrError('CANCELLED', stage);
+  };
   failure = null;
   try {
-    const worker = await getWorker();
+    const worker = await getWorker(mine);
     const out: TextItem[][] = [];
     for (let i = 0; i < modes.length; i++) {
+      alive();
       // İlerleme çubuğu tüm geçişleri kapsar (iki geçişte her biri yarısı).
       listener = onProgress ? (p) => onProgress(p.stage === 'recognize' ? { ...p, fraction: (i + p.fraction) / modes.length } : p) : null;
       report('recognize', 0);
       await worker.setParameters({ tessedit_pageseg_mode: SEGMENTATION[modes[i]!] as unknown as PSM });
-      const { data } = await watch(worker.recognize(canvas, {}, { blocks: true, text: false }));
+      alive();
+      const { data } = await watch(worker.recognize(canvas, {}, { blocks: true, text: false }), mine);
       const lines = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
       out.push(ocrLinesToItems(lines, page, scale, offset));
     }
     return out;
   } catch (e) {
-    if (e instanceof OcrError && e.code !== 'CANCELLED') await releaseOcr();
+    if (mine === epoch && e instanceof OcrError && e.code !== 'CANCELLED') await releaseOcr();
     throw e;
   } finally {
-    listener = null;
+    if (mine === epoch) listener = null;
   }
 }
 

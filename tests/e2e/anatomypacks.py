@@ -1,7 +1,7 @@
-"""Uçtan uca: tek tek kemikler ve isteğe bağlı anatomi paketleri (Z-Anatomy).
+"""Uçtan uca: tek tek kemikler ve uygulamayla gelen anatomi paketleri (Z-Anatomy).
 
   A — Temel iskelet: her kemik ayrı yapı; panelde kemik adı (Türkçe + Latince), kaynak kimliği (FMA) ve lisans.
-  B — Paket kurulumu dosyadan: resmi paketler SHA-256 ile doğrulanıp kurulur; değiştirilmiş paket reddedilir.
+  B — Paketler kurulum gerektirmeden açık gelir; dosyadan kurulum da çalışır, değiştirilmiş paket reddedilir (SHA-256).
   C — Paketler 3B vücutta: kaslar (bölgesel parçaların yerine tek tek kaslar), sinirler (şematik tüplerin yerine),
       damarlar, eklemler, lenf düğümleri, baş-boyun; tek bir yapı seçilir.
   D — Kadın vücudu: uyarlanmış yapılar "Erkek referansından uyarlanmıştır" diye işaretli.
@@ -135,11 +135,12 @@ with sync_playwright() as p:
     file_input = page.locator("#anatomi-paketleri input[type=file]")
     male = packs("erkek")
     check(len(male) == 6, f"6 erkek paketi bulundu ({len(male)})")
-    t0 = time.time()
-    file_input.set_input_files(male)
+    check(page.locator("#anatomi-paketleri").get_by_text("kurulu değil", exact=True).count() == 0, "12 paketin hepsi uygulamayla geldi")
+    check(page.locator("#anatomi-paketleri li input[type=checkbox]:checked").count() == 12, "12 paket kurulum gerekmeden açık")
+    lymph = next(p for p in male if "lenf" in p)
+    file_input.set_input_files(lymph)
     page.get_by_text(re.compile("Kuruldu ve doğrulandı")).wait_for(timeout=300000)
-    timings["erkek paketlerini kurma (6)"] = time.time() - t0
-    check(page.locator("#anatomi-paketleri").get_by_text("kurulu değil", exact=True).count() == 6, "erkek paketleri kurulu, kadın paketleri değil")
+    check(page.get_by_role("button", name=re.compile("paketini kaldır")).count() == 1, "dosyadan kurulan paket kaldırılabilir, uygulamayla gelenler yalnız kapatılır")
     page.locator("#anatomi-paketleri").screenshot(path=SHOTS / "03-paket-kurulumu.png")
     file_input.set_input_files(str(tampered(male[0])))
     page.get_by_text(re.compile("SHA-256")).first.wait_for(timeout=60000)
@@ -192,11 +193,7 @@ with sync_playwright() as p:
     page.screenshot(path=SHOTS / "13-genel-erkek-paketli.png")
 
     # --- D: kadın vücudu (uyarlanmış)
-    page.goto(URL + "#/gizlilik")
-    female = packs("kadin")
-    page.locator("#anatomi-paketleri input[type=file]").set_input_files(female)
-    page.get_by_text(re.compile("Kuruldu ve doğrulandı")).wait_for(timeout=300000)
-    check(page.locator("#anatomi-paketleri").get_by_text("kurulu değil", exact=True).count() == 0, "kadın paketleri de kuruldu")
+    check(len(packs("kadin")) == 6, "6 kadın paketi bulundu")
     page.goto(URL + "#/vucut")
     skip_intro(page)
     page.get_by_role("radio", name="Kadın").click()
