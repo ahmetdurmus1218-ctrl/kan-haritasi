@@ -132,7 +132,7 @@ with sync_playwright() as p:
         btn.click()
         page.wait_for_url(f"**/#/ic/{expect_id}**")
         a, _ = settle(page, 120, want={"interior": expect_id})
-        if not a.get("scene", "").startswith("ic:"):
+        if not a.get("scene", "").startswith("ic:") and not a.get("section"):
             a, _ = settle(page, 120, before=a)
         assert_inside(page, a, f"organ sayfası {organ} → İçine gir", expect_id)
         loops.append(organ)
@@ -147,7 +147,7 @@ with sync_playwright() as p:
     page.get_by_test_id("organ-enter-interior").click()
     page.wait_for_url("**/#/ic/large-intestine**")
     a, _ = settle(page, 120, want={"interior": "large-intestine"})
-    if not a.get("scene", "").startswith("ic:"):
+    if not a.get("scene", "").startswith("ic:") and not a.get("section"):
         a, _ = settle(page, 120, before=a)
     assert_inside(page, a, "Vücut → Sindirim → Kalın bağırsak → İçine gir", "large-intestine")
     check(a.get("stage") == "lumen" and "Kalın bağırsağın içi" in title(page), "kalın bağırsak: ilk sahne lümen (duvar/mukoza/kript/epitel değil)")
@@ -227,7 +227,7 @@ with sync_playwright() as p:
         btn.first.click()
         page.wait_for_url(f"**/#/ic/{expect_id}**")
         a, _ = settle(page, 60, want={"interior": expect_id})
-        if not a.get("scene", "").startswith("ic:"):
+        if not a.get("scene", "").startswith("ic:") and not a.get("section"):
             a, _ = settle(page, 60, before=a)
         assert_inside(page, a, f"3B vücut → {structure} → İçine gir", expect_id)
 
@@ -239,7 +239,7 @@ with sync_playwright() as p:
     dlg.get_by_role("button", name="İçine gir").first.click()
     page.wait_for_url("**/#/ic/large-intestine**")
     a, _ = settle(page, 120, want={"interior": "large-intestine"})
-    if not a.get("scene", "").startswith("ic:"):
+    if not a.get("scene", "").startswith("ic:") and not a.get("section"):
         a, _ = settle(page, 120, before=a)
     assert_inside(page, a, "arama → kalın bağırsak → İçine gir", "large-intestine")
 
@@ -249,7 +249,7 @@ with sync_playwright() as p:
     page.locator("[data-testid=layer-row][data-organ=kidneys]").get_by_role("button", name=re.compile("İçine gir")).click()
     page.wait_for_url("**/#/ic/kidneys**")
     a, _ = settle(page, 120, want={"interior": "kidneys"})
-    if not a.get("scene", "").startswith("ic:"):
+    if not a.get("scene", "").startswith("ic:") and not a.get("section"):
         a, _ = settle(page, 120, before=a)
     assert_inside(page, a, "Benim vücudum → böbrek → İçine gir", "kidneys")
 
