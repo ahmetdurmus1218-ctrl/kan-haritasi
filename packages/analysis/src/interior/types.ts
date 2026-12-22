@@ -73,7 +73,7 @@ export interface InteriorStage {
 }
 
 export type Lining = 'villi' | 'folds' | 'rugae' | 'haustra' | 'smooth' | 'squamous' | 'cilia' | 'urothelium' | 'trabeculae' | 'mucosa' | 'skin';
-export type ContentKind = 'chyme' | 'bolus' | 'saliva' | 'feces' | 'bile' | 'juice' | 'air' | 'urine' | 'blood' | 'mucus' | 'fluid' | 'sperm' | 'none';
+export type ContentKind = 'chyme' | 'bolus' | 'saliva' | 'feces' | 'bile' | 'juice' | 'air' | 'urine' | 'blood' | 'mucus' | 'fluid' | 'sperm' | 'hair' | 'none';
 export type UnitKind = 'lobule' | 'nephron' | 'follicle' | 'neuron' | 'acinus' | 'islet' | 'alveoli' | 'fibers' | 'layers' | 'osteon' | 'cells' | 'tubules' | 'fascicles';
 
 export type SceneSpec =

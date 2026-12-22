@@ -878,7 +878,7 @@ export const SKIN: OrganInteriorDefinition[] = [
     parent: 'skin',
     summary: 'Dermise gömülü, kılı üreten tüp biçimli yapı.',
     structure: 'skin',
-    interiorScene: { kind: 'lumen', shape: 'canal', lining: 'skin', content: 'none', radius: 0.25, wave: 0, flow: 0.05, color: '#d9a98c' },
+    interiorScene: { kind: 'lumen', shape: 'canal', lining: 'skin', content: 'hair', radius: 0.25, wave: 0, flow: 0.05, color: '#d9a98c' },
     lumen: { enabled: true, contents: ['kıl gövdesi', 'sebum'], flow: ['kök (bulbus) → yüzey'] },
     wallLayers: [
       { id: 'canal', name: 'Folikül kanalı', text: 'Kıl gövdesi ve sebum.' },

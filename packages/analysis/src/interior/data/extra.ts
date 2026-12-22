@@ -145,7 +145,7 @@ export const EXTRA: OrganInteriorDefinition[] = [
       st('sensing', 'process', 'interior', 'Algılama', 'Kan ısısı, tuz yoğunluğu (ozmolarite), glukoz ve hormon düzeylerini doğrudan ölçer.', { focus: 'exchange', biomarkers: ['sodium'] }),
       st('axis', 'flow', 'interior', 'Hipofize komut', 'Serbestleştirici hormonlar (TRH, CRH, GnRH) portal damarlarla ön hipofize iner; ADH ve oksitosin sinir lifleriyle arka hipofize taşınır.', { focus: 'flow', chain: 'thyroid', biomarkers: ['tsh', 'cortisol'], next: [{ to: 'pituitary', label: 'Hipofize git' }] }),
       st('regions', 'region', 'region', 'Çekirdekler', 'Su, ısı, açlık, stres ve ritim merkezleri.', { focus: 'overview' }),
-      st('neuron', 'cell', 'cell', 'Nörosekretuvar nöron', 'Hem sinyal ileten hem hormon salgılayan nöron.', { scene: 'hormon' }),
+      st('neuron', 'cell', 'cell', 'Nörosekretuvar nöron', 'Hem sinyal ileten hem hormon salgılayan nöron.', { scene: 'noron' }),
     ],
   },
   {

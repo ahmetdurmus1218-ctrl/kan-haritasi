@@ -109,7 +109,7 @@ const NODES: CellSpec[] = [
 ];
 
 const SHOTS = [
-  { position: [0.2, 1.2, 10.6], target: [0, 0.6, 0] },
+  { position: [-1.5, 1.5, 7.4], target: [-2.3, 0.8, 0] },
   { position: [-2.1, 1.5, 4.4], target: [-3.2, 1.2, 0] },
   { position: [0.8, 0.8, 3.4], target: [0.3, 0, 0.1] },
   { position: [5.2, 0.5, 6.0], target: [2.8, 0, -0.1] },

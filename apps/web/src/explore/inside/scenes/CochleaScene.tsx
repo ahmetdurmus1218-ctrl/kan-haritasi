@@ -25,7 +25,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Headlight, type InsideSceneProps, bumpySphere, rng, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
+import { Headlight, type InsideSceneProps, type Shot, bumpySphere, rng, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
 import { Cells, type CellSpec, Tubes, curve, makePick } from '../micro';
 
 /**
@@ -220,14 +220,14 @@ const CANAL = curve([
 const PIVOT = new Vector3(-3.6, 0.95, 0.35);
 
 const C3 = CENTER.getPointAt(0.3);
-const SHOTS = [
+const SHOTS: Shot[] = [
   { position: [-1.6, 3.0, 8.2], target: [-1.4, 0.2, -0.5] },
   { position: [-2.0, 1.1, 1.7], target: [-0.6, -0.05, -0.1] },
   { position: [0.2, 4.6, 4.2], target: [0.3, 0, -0.6] },
-  { position: [C3.x + 0.25, C3.y + 0.42, C3.z + 0.62], target: [C3.x, C3.y + 0.06, C3.z - 0.02] },
+  { position: [C3.x + 0.25, C3.y + 0.42, C3.z + 0.62], target: [C3.x, C3.y + 0.06, C3.z - 0.02], close: [C3.x, C3.y + 0.17, C3.z - 0.02] },
   { position: [0.6, 2.2, 1.8], target: [0.0, -0.25, -0.8] },
   { position: [V0.x + 1.3, V0.y + 0.9, V0.z + 2.2], target: [V0.x, V0.y + 0.35, V0.z] },
-] as const;
+];
 
 const BM_BASE = new Color('#e9d9b8');
 const IHC_BASE = new Color('#ffb68a');
@@ -237,9 +237,9 @@ const GRAD = new Color();
 
 export default function CochleaScene({ state, onSelect, reducedMotion }: InsideSceneProps) {
   const stage = state.stage;
-  const shot = SHOTS[stage] ?? SHOTS[0];
+  const shot = SHOTS[stage] ?? SHOTS[0]!;
   useAtmosphere('#050709', ['#050709', 7, 22], 0.45);
-  useStageCamera({ position: [...shot.position], target: [...shot.target] }, { min: 0.4, max: 15 }, { position: [-1, 3.5, 13], target: [-1.2, 0.2, -0.5] });
+  useStageCamera({ position: [...shot.position], target: [...shot.target], close: shot.close }, { min: 0.4, max: 15 }, { position: [-1, 3.5, 13], target: [-1.2, 0.2, -0.5] });
   const time = useSimClock(state, reducedMotion);
   const pick = makePick(onSelect);
 

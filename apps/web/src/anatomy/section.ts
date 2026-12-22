@@ -38,7 +38,7 @@ const SPECS: Record<string, SectionSpec> = {
   'abdominal-vessels': { kind: 'frontal', offset: 0.16 },
   'renal-vessels': { kind: 'frontal', offset: 0.14 },
   adrenals: { kind: 'frontal', offset: 0.1 },
-  'fallopian-tubes': { kind: 'frontal', offset: 0.16 },
+  'fallopian-tubes': { kind: 'frontal', offset: 0.42 },
   // Öne ya da arkaya eğik orta hat organları: ders kitaplarındaki gibi yandan (sagital) kesit
   uterus: { kind: 'sagittal', offset: 0.035, view: [80, 8] },
   vagina: { kind: 'sagittal', view: [80, 8] },

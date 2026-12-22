@@ -146,7 +146,6 @@ const SCENE_STAGE: Partial<Record<InsideId, Record<string, Shown>>> = {
   ilik: { tissue: [0] },
   deri: { tissue: [0], layers: [1, 'epidermis'], keratinocyte: [1, 'keratinocyte'], fibroblast: [0, 'collagen'] },
   lenf: { tissue: [0], lymphocyte: [3, 'bcell'] },
-  hormon: { neuron: [0] },
 };
 
 /** Basamağın sahne aşaması açıkça tanımlı mı? (birim testi için) */

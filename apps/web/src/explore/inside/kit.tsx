@@ -75,6 +75,8 @@ export function useAtmosphere(background: string, fog: [string, number, number] 
 export interface Shot {
   position: [number, number, number];
   target: [number, number, number];
+  /** Aynı aşamada derine inildikçe dönülen ayrıntı. */
+  close?: [number, number, number];
 }
 
 /** Bu aşamanın iç dünyada kaçıncı kez gösterildiği (0: ilk). */
@@ -89,20 +91,22 @@ export function useStageCamera(shot: Shot, limits: { min: number; max: number; /
   // Aynı aşamayı paylaşan ardışık basamaklarda (ör. Nefron → Henle kulpu) kamera her seferinde biraz yaklaşır
   const depth = useContext(StageDepthContext);
   const near = limits.fitted ? 1 : Math.pow(0.8, Math.min(3, depth));
+  // Derine indikçe yalnızca yaklaşılmaz, asıl anlatılan ayrıntıya (ör. tüy hücresinin tepesindeki stereosilya) da dönülür
+  const goal: Shot = depth > 0 && shot.close ? { position: shot.position.map((v, i) => v + shot.close![i]! - shot.target[i]!) as Shot['position'], target: shot.close } : shot;
   useEffect(() => {
     if (!controls) return;
     const back = portrait ? PORTRAIT_BACK : 1;
-    const eye = (s: Shot) => s.position.map((v, i) => s.target[i]! + (v - s.target[i]!) * back * (s === shot ? near : 1)) as Shot['position'];
+    const eye = (s: Shot) => s.position.map((v, i) => s.target[i]! + (v - s.target[i]!) * back * (s === goal ? near : 1)) as Shot['position'];
     controls.minDistance = limits.min;
     controls.maxDistance = limits.max * back;
     if (!placed.current) {
       placed.current = true;
-      const e = entry ?? shot;
+      const e = entry ?? goal;
       void controls.setFocalOffset(0, 0, 0, false);
       void controls.setLookAt(...eye(e), ...e.target, false);
     }
-    void controls.setLookAt(...eye(shot), ...shot.target, true);
-  }, [controls, portrait, near, shot.position.join(), shot.target.join(), limits.min, limits.max]); // eslint-disable-line react-hooks/exhaustive-deps
+    void controls.setLookAt(...eye(goal), ...goal.target, true);
+  }, [controls, portrait, near, goal.position.join(), goal.target.join(), limits.min, limits.max]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /**

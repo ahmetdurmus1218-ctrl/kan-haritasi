@@ -656,6 +656,7 @@ const WORLD: Record<string, LabelText> = {
   'content:mucus': { name: 'Mukus', text: 'Yüzeyi nemli ve kaygan tutar' },
   'content:fluid': { name: 'Sıvı', text: 'Boşluğu dolduran ince sıvı' },
   'content:sperm': { name: 'Sperm', text: 'Kanal boyunca taşınan üreme hücresi' },
+  'content:hair': { name: 'Kıl gövdesi', text: 'Kökten yüzeye uzayan, keratinden yapılı kıl' },
   'lining:villi': { name: 'Villuslar', text: 'Emilim yüzeyini büyüten parmaksı çıkıntılar' },
   'lining:cilia': { name: 'Kirpikler', text: 'Üzerindeki sıvıyı dalga gibi süpürür' },
   'wall:villi': { name: 'Kıvrımlı duvar', text: 'Kıvrımlar emilim yüzeyini artırır' },

@@ -79,8 +79,8 @@ function routeOf(def: { organId: string }, t: ActionTarget): Route {
 }
 
 /** Kesitte yalnız biri kadrajlanan çift organlar. */
-const PAIRED = new Set(['kidneys', 'eyes', 'ear', 'adrenals', 'ovaries', 'testes', 'breasts']);
-const paired = (structure: string, interior?: string) => PAIRED.has(structure) || interior === 'urinary-tract.renal-pelvis';
+const PAIRED = new Set(['kidneys', 'eyes', 'ear', 'adrenals', 'ovaries', 'testes', 'breasts', 'fallopian-tubes', 'knee']);
+const paired = (structure: string, interior?: string) => PAIRED.has(structure) || interior === 'urinary-tract.renal-pelvis' || interior === 'ic.parathyroid';
 const halves = new WeakMap<object, Box3>();
 /** Parçanın, kişinin solunda (x > 0) kalan yarısının kutusu; sol-sağ aynı ağda gelebilir. */
 function leftHalf(p: { geometry?: BufferGeometry; matrix?: Matrix4; box: Box3 }): Box3 {
@@ -560,7 +560,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
           for (const p of allParts) if (p.structure === structure && p.label !== 'ligaments') own.union(p.box);
           if (!own.isEmpty()) box = own;
         }
-        return frameBox(box, [az + k * 12, el + Math.abs(k) * 4], cam, 0.95, 0.007);
+        return frameBox(box, [az + k * 12, el + Math.abs(k) * 4], cam, 1.01, 0.007);
       }
       return b ? frameBox(b, ORGANS[structure]?.view ?? [0, 5], cam, 1.45) : OVERVIEW;
     }

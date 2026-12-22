@@ -336,7 +336,7 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
 
   const cfg = CONTENT[sp.content] ?? CONTENT.none!;
   const colon = sp.lining === 'haustra';
-  const n = colon ? (focus === 'lumen' ? 8 : Math.round(18 + mode.content * 38)) : sp.content === 'none' ? 0 : sp.content === 'bolus' ? 14 : Math.round(30 + 170 * mode.content);
+  const n = colon ? (focus === 'lumen' ? 8 : Math.round(18 + mode.content * 38)) : sp.content === 'none' || sp.content === 'hair' ? 0 : sp.content === 'bolus' ? 14 : Math.round(30 + 170 * mode.content);
   const particles = useMemo<Particle[]>(() => {
     const r = rng(7);
     return Array.from({ length: Math.max(n, 1) }, (_, k) => ({
@@ -380,6 +380,14 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
     const { c, nn, bb } = frameAt(s);
     return out.copy(c).addScaledVector(nn, Math.cos(th) * rad).addScaledVector(bb, Math.sin(th) * rad);
   };
+
+  // Kıl folikülü: kanalın içinde, kameranın altından geçen kıl gövdesi (kökten yüzeye)
+  const hair = sp.content === 'hair';
+  const hairGeo = useDisposable(() => {
+    const path = new CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => pointAt(i / 24, Math.PI * 1.5, sp.radius * 0.5, new Vector3())));
+    return new TubeGeometry(path, hair ? 160 : 2, sp.radius * 0.24, hair ? 14 : 3, false);
+  }, [curve, sp.radius, hair]);
+  const hairMat = useDisposable(() => new MeshStandardMaterial({ color: '#4a2e1f', roughness: 0.42, emissive: '#1c0f08', emissiveIntensity: 0.5 }));
 
   const color = useMemo(() => new Color(), []);
   const lastTime = useRef(0);
@@ -523,6 +531,7 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
       <mesh userData={{ kh: sp.content === 'blood' ? 'wall:vessel' : `wall:${sp.lining}` }} geometry={wall} material={wallMat} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = sp.lining; }} />
       {liningN > 0 && <instancedMesh userData={{ kh: `lining:${sp.lining}` }} ref={lRef} args={[lGeo, lMat, liningN]} frustumCulled={false} />}
       {n > 0 && <instancedMesh userData={{ kh: `content:${sp.content}` }} ref={pRef} args={[pGeo, pMat, particles.length]} frustumCulled={false} />}
+      {hair && <mesh userData={{ kh: 'content:hair' }} geometry={hairGeo} material={hairMat} />}
       <instancedMesh ref={eRef} args={[eGeo, eMat, extraN]} frustumCulled={false} />
     </group>
   );
