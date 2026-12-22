@@ -262,8 +262,8 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       </header>
       {!immersive && <div className="hidden md:block">{subnav}</div>}
 
-      {/* Telefon: sade başlık (geri · sayfa adı · daha fazla) */}
-    {!immersive && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
+      {/* Telefon: başlık (geri · sayfa adı · kilit · profil · daha fazla); 3B keşifte gizlenir, sahne kendi gezinme yolunu gösterir */}
+    {!immersive && !explore && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
       {home ? <div className="flex items-center gap-2 font-semibold"><BrandLogo size={30}/>Kan Haritası</div> :
         <><button className="min-h-11 min-w-14 text-sm text-accent" onClick={back}>‹ Geri</button>
         <span className="truncate text-sm font-semibold">{title}</span></>}

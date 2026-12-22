@@ -31,7 +31,7 @@ export interface PackManifest {
   replaces: string[];
   schematicReplaced: string[];
   adapted: boolean;
-  sources: { src: string; name: string; license: string; url: string; commit?: string }[];
+  sources: { src: string; name: string; license: string; url?: string; commit?: string }[];
   credits?: string[];
   alignment?: { pairs: number; meanResidualMm: number; maxResidualMm: number };
 }
@@ -85,7 +85,7 @@ function builtInPack(e: PackIndexEntry): InstalledPack {
       replaces: [...e.replaces],
       schematicReplaced: [...e.schematicReplaced],
       adapted: e.adapted,
-      sources: [{ src: 'za', name: 'Z-Anatomy', license: 'CC BY-SA 4.0', url: 'https://github.com/LluisV/Z-Anatomy' }],
+      sources: [{ src: 'za', name: 'Z-Anatomy', license: 'CC BY-SA 4.0' }],
     },
   };
 }

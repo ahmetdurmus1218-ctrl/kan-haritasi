@@ -57,6 +57,13 @@ def upload(page, name):
     page.get_by_role("heading", name="Sonuçlar").wait_for(timeout=20000)
 
 
+def schematic(page):
+    """Gerçek kesitten şematik iç görünüme geçer."""
+    before = attrs(page)
+    page.get_by_test_id("section-toggle").click()
+    return settle(page, 90, before=before)[0]
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH") or None, args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=1)
@@ -93,7 +100,10 @@ with sync_playwright() as p:
     if not a.get("scene", "").startswith("ic:") and not a.get("section"):
         a, phases2 = settle(page, 120, before=a)
         phases |= phases2
-    # İlk basamak doğrudan iç sahneyi çizmelidir.
+    # İlk basamak gerçek organ modelinin kesitidir; düğme şematik (hareketli) iç sahneyi açar ve geri döner.
+    check(a.get("section") == "small-intestine" and a.get("scene") == "body" and a.get("level") == "interior", f"49: İçine gir → gerçek ince bağırsak modelinin kesiti ({a.get('scene')}, kesit {a.get('section')})")
+    check("Gerçek 3B modelin kesiti" in page.get_by_test_id("interior-label").inner_text(), "35: etiket gerçek modelin kesiti olduğunu söylüyor")
+    a = schematic(page)
     check(not a.get("section") and a.get("scene") == "ic:small-intestine" and a.get("sceneKind") == "lumen", f"49: İçine gir → ince bağırsak iç görünümü ({a.get('scene')}, kesit {a.get('section')}, {a.get('sceneKind')})")
     check(a.get("level") == "interior" and a.get("stage") == "lumen", "49: İçine gir → organın içi (duvar/hücre değil)")
     check("Eğitimsel" in page.get_by_test_id("interior-label").inner_text(), "35: eğitimsel etiket (Eğitimsel · Temsili anatomi)")
@@ -131,6 +141,8 @@ with sync_playwright() as p:
         check(True, f"WebGL çizdi: {kind}")
 
     a = goto_interior(page, URL, "large-intestine")
+    check(a.get("section") == "large-intestine", "Kolon: önce gerçek modelin kesiti")
+    a = schematic(page)
     for stage in ("lumen", "contents", "motion"):
         if stage != "lumen":
             a = action(page, "forward")

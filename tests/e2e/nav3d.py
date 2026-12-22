@@ -9,7 +9,7 @@ import time
 KEYS = ("stage", "targetScene", "level", "scene", "interior")
 
 
-PHASE_WATCH = """window.__kh_phases=[];new MutationObserver(m=>{for(const r of m)window.__kh_phases.push(r.target.getAttribute('data-transition'))}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-transition']});"""
+PHASE_WATCH = """window.__kh_phases=[];new MutationObserver(m=>{for(const r of m)window.__kh_phases.push(r.oldValue,r.target.getAttribute('data-transition'))}).observe(document,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['data-transition']});"""
 
 
 def phases_since(page):
