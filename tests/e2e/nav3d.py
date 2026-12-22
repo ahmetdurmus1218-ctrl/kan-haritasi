@@ -83,9 +83,12 @@ def goto_interior(page, url, oid, stage=None):
     page.get_by_test_id("explorer").wait_for()
     a, _ = settle(page, 90, before=before, want={"interior": oid})
     # İç dünyanın ilk adımları gerçek organ modelinin kesitiyle vücut sahnesinde açılır (data-section)
-    # Yavaş makinede kamera organa giderken kesit henüz açılmamış olabilir: kesit ya da iç sahne gelene kadar beklenir
-    if a and not a.get("scene", "").startswith(("ic:", "in:")) and not a.get("section"):
-        page.wait_for_function("(() => { const d = document.querySelector('[data-testid=explorer]')?.dataset; return !!d && (!!d.section || /^(ic|in):/.test(d.scene || '')); })()", timeout=90000)
+    # Yavaş makinede adres değişmiş ama sahne hâlâ öncekiyken durulmuş olabilir: istenen organın kesiti ya da iç sahnesi beklenir
+    ours = "(o) => { const d = document.querySelector('[data-testid=explorer]')?.dataset; return !!d && (!!d.section || (/^(ic|in):/.test(d.scene || '') && d.scene === d.targetScene && d.scene !== %s)); }"
+    stale = before.get("scene") if before and before.get("interior") != oid and str(before.get("scene", "")).startswith("ic:") else None
+    if a and not a.get("section") and (not a.get("scene", "").startswith(("ic:", "in:")) or a.get("scene") == stale):
+        print(f"NOT {oid}: ara durum {({k: a.get(k) for k in ('scene', 'targetScene', 'section', 'stage', 'transition')})}", flush=True)
+        page.wait_for_function(ours % repr(stale or ""), arg=oid, timeout=90000)
         a, _ = settle(page, 90)
     return a
 

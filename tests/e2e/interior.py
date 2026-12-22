@@ -137,7 +137,14 @@ with sync_playwright() as p:
     # Kalın bağırsak: villus yok; karaciğer: lümen yok; kalp: kan yolu
     def verify_mesh(kind):
         page.evaluate("document.querySelectorAll('canvas').forEach(c => delete c.dataset.khDraw)")
-        page.wait_for_selector(f'canvas[data-kh-draw="{kind}"]', timeout=15000)
+        try:
+            page.wait_for_selector(f'canvas[data-kh-draw="{kind}"]', timeout=15000)
+        except Exception:
+            # Neden çizilmedi: sahnenin o anki durumu günlüğe yazılır
+            d = attrs(page) or {}
+            print("DURUM", {k: d.get(k) for k in ("interior", "scene", "targetScene", "section", "stage", "transition", "camera", "cameraMoving", "actions")}, page.evaluate("[...document.querySelectorAll('canvas')].map((c) => [c.dataset.khDraw || '', c.width, c.height])"), console[-5:], flush=True)
+            page.screenshot(path=SHOTS / f"cizilmedi-{kind}.png")
+            raise
         check(True, f"WebGL çizdi: {kind}")
 
     a = goto_interior(page, URL, "large-intestine")
