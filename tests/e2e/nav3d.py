@@ -83,8 +83,10 @@ def goto_interior(page, url, oid, stage=None):
     page.get_by_test_id("explorer").wait_for()
     a, _ = settle(page, 90, before=before, want={"interior": oid})
     # İç dünyanın ilk adımları gerçek organ modelinin kesitiyle vücut sahnesinde açılır (data-section)
+    # Yavaş makinede kamera organa giderken kesit henüz açılmamış olabilir: kesit ya da iç sahne gelene kadar beklenir
     if a and not a.get("scene", "").startswith(("ic:", "in:")) and not a.get("section"):
-        a, _ = settle(page, 90, before=a)
+        page.wait_for_function("(() => { const d = document.querySelector('[data-testid=explorer]')?.dataset; return !!d && (!!d.section || /^(ic|in):/.test(d.scene || '')); })()", timeout=90000)
+        a, _ = settle(page, 90)
     return a
 
 
