@@ -138,12 +138,12 @@ jobs:
           python -m playwright install chromium
           pnpm preview &
           sleep 5
-          python tests/e2e/working.py
-          python tests/e2e/tours.py
-          python tests/e2e/simple.py
-          python tests/e2e/interior.py shots
-          python tests/e2e/labels.py shots
-          python tests/e2e/story.py shots
+          python -u tests/e2e/working.py
+          python -u tests/e2e/tours.py
+          python -u tests/e2e/simple.py
+          python -u tests/e2e/interior.py shots
+          python -u tests/e2e/labels.py shots
+          python -u tests/e2e/story.py shots
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -137,15 +138,17 @@ with sync_playwright() as p:
     # Kalın bağırsak: villus yok; karaciğer: lümen yok; kalp: kan yolu
     def verify_mesh(kind):
         page.evaluate("document.querySelectorAll('canvas').forEach(c => delete c.dataset.khDraw)")
+        t = time.time()
         try:
-            page.wait_for_selector(f'canvas[data-kh-draw="{kind}"]', timeout=15000)
+            # Ekran kartı olmayan CI makinesinde tek kare 15 saniyeyi aşabiliyor; öbür beklemelerle aynı sınır
+            page.wait_for_selector(f'canvas[data-kh-draw="{kind}"]', timeout=60000)
         except Exception:
             # Neden çizilmedi: sahnenin o anki durumu günlüğe yazılır
             d = attrs(page) or {}
             print("DURUM", {k: d.get(k) for k in ("interior", "scene", "targetScene", "section", "stage", "transition", "camera", "cameraMoving", "actions")}, page.evaluate("[...document.querySelectorAll('canvas')].map((c) => [c.dataset.khDraw || '', c.width, c.height])"), console[-5:], flush=True)
             page.screenshot(path=SHOTS / f"cizilmedi-{kind}.png")
             raise
-        check(True, f"WebGL çizdi: {kind}")
+        check(True, f"WebGL çizdi: {kind} ({time.time() - t:.1f} sn)")
 
     a = goto_interior(page, URL, "large-intestine")
     check(a.get("section") == "large-intestine", "Kolon: önce gerçek modelin kesiti")
