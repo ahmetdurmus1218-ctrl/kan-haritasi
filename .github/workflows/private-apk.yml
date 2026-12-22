@@ -105,6 +105,11 @@ jobs:
 
           "$(dirname "$(find "$ANDROID_HOME"/build-tools -name aapt2 | sort -V | tail -1)")/apksigner" verify --print-certs out/*.apk | tee out/signature.txt
           cp perms.txt out/
+          AAPT="$(find "$ANDROID_HOME"/build-tools -name aapt2 | sort -V | tail -1)"
+          echo "::notice::$("$AAPT" dump badging out/*.apk | head -1 | cut -c1-120)"
+          echo "::notice::izinler: $(grep -o "name='[^']*'" out/perms.txt | tr '\n' ' ')"
+          echo "::notice::imza: $(grep -m1 -i 'SHA-256 digest' out/signature.txt)"
+          echo "::notice::$(cd out && sha256sum *.apk) $(stat -c %s out/*.apk) bayt"
       - uses: actions/upload-artifact@v4
         with:
           name: KanHaritasi-${{ steps.name.outputs.version }}
