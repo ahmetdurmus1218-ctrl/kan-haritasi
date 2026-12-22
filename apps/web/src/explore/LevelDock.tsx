@@ -7,6 +7,9 @@ import { SourceBadge } from '../components/evidence';
 import { LEVEL_TR, type LevelAction, type LevelView } from './interiorNav';
 import { Caps } from './ui';
 
+/** Panel yanda durur: masaüstü ya da yatay tutulan telefon (styles.css `side` değişkeni ile aynı koşul). */
+const SIDE_DOCK = '(min-width: 1024px), (orientation: landscape) and (max-height: 520px) and (min-width: 600px)';
+
 /**
  * Bulunulan seviyenin paneli: kısa başlık, en çok iki satır açıklama, tek ana düğme (içine dal) ve YALNIZCA bu
  * seviyenin diğer eylemleri. "Geri" üst çubuktadır. Anatomik ağacın tamamı hiçbir zaman listelenmez. Telefonda
@@ -68,7 +71,7 @@ export function LevelDock({
     if (!el) return;
     const report = () => {
       const r = el.getBoundingClientRect();
-      const desktop = window.matchMedia('(min-width: 1024px)').matches;
+      const desktop = window.matchMedia(SIDE_DOCK).matches;
       onSizeRef.current(desktop ? { right: r.width, bottom: 0 } : { right: 0, bottom: r.height });
     };
     report();
@@ -95,13 +98,13 @@ export function LevelDock({
       data-level={level}
       data-stage={stage.id}
       aria-hidden={diving || undefined}
-      className={`absolute inset-x-0 bottom-0 z-20 flex max-h-[46%] flex-col overflow-hidden bg-gradient-to-t from-ink-950 from-75% to-ink-950/0 pb-[env(safe-area-inset-bottom)] transition-opacity duration-300 lg:inset-x-auto lg:right-0 lg:top-0 lg:max-h-none lg:w-[380px] lg:border-l lg:border-ink-600/60 lg:bg-ink-950/90 lg:bg-none lg:pt-6 lg:backdrop-blur-md ${diving ? 'pointer-events-none opacity-0' : 'pointer-events-auto'}`}
+      className={`absolute inset-x-0 bottom-0 z-20 flex max-h-[46%] flex-col overflow-hidden bg-gradient-to-t from-ink-950 from-75% to-ink-950/0 pb-[env(safe-area-inset-bottom)] transition-opacity duration-300 side:inset-x-auto side:right-0 side:top-0 side:max-h-none side:w-[min(380px,42vw)] side:border-l side:border-ink-600/60 side:bg-ink-950/90 side:bg-none side:pt-6 side:backdrop-blur-md ${diving ? 'pointer-events-none opacity-0' : 'pointer-events-auto'}`}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-7 lg:px-7 lg:pt-3">
-        <Caps className="hidden text-[10.5px] text-fg-faint lg:block">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-7 side:px-7 side:pt-3">
+        <Caps className="hidden text-[10.5px] text-fg-faint side:block">
           <span style={{ color: accent }}>{LEVEL_TR[level]}</span> · {def.name} · {idx + 1} / {def.stages.length}
         </Caps>
-        <h2 className="text-[21px] font-semibold leading-tight tracking-tight text-fg lg:mt-2 lg:text-2xl" data-testid="level-title">
+        <h2 className="text-[21px] font-semibold leading-tight tracking-tight text-fg side:mt-2 side:text-2xl" data-testid="level-title">
           {headline?.title ?? stage.title}
         </h2>
         {picked ? (
@@ -111,11 +114,11 @@ export function LevelDock({
           </div>
         ) : (
           <>
-            <p className={`mt-1 text-[14px] leading-relaxed text-fg-muted ${more ? '' : 'line-clamp-2 lg:line-clamp-none'}`} data-testid="level-text">
+            <p className={`mt-1 text-[14px] leading-relaxed text-fg-muted ${more ? '' : 'line-clamp-2 side:line-clamp-none'}`} data-testid="level-text">
               {headline?.text ?? stage.text}
             </p>
             {!headline && long && !more && (
-              <button type="button" className="min-h-8 text-[13px] text-accent lg:hidden" onClick={() => setMore(true)}>
+              <button type="button" className="min-h-8 text-[13px] text-accent side:hidden" onClick={() => setMore(true)}>
                 Devamı
               </button>
             )}
@@ -163,7 +166,7 @@ export function LevelDock({
         )}
       </div>
 
-      <div className="px-4 pb-3 pt-2.5 lg:px-7 lg:pb-6" role="group" aria-label="Bu seviyede">
+      <div className="px-4 pb-3 pt-2.5 side:px-7 side:pb-6" role="group" aria-label="Bu seviyede">
         {main && (
           <button
             type="button"

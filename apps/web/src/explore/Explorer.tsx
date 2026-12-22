@@ -1175,7 +1175,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, [immersive]);
-  const phone = vp.width < 768;
+  const phone = vp.width < 768 || (vp.height > 0 && vp.height <= 520); // yatay tutulan telefon da telefondur
   const labelTop = headH + (shownKey === 'body' && route.name === 'body' && system && phone ? 46 : 8);
   const center: [number, number] = [(vp.width - cover.right) / 2 / Math.max(1, vp.width), 1 - (vp.height - cover.bottom + coverTop) / 2 / Math.max(1, vp.height)];
 

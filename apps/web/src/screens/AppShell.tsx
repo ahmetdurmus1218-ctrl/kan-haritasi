@@ -220,7 +220,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Masaüstü / tablet üst çubuğu: logo · bölümler · araçlar · çevrimdışı */}
-      <header className={`kh-topbar hidden shrink-0 items-center gap-3 px-4 lg:gap-5 lg:px-6 ${immersive ? '' : 'md:flex'}`}>
+      <header className={`kh-topbar hidden shrink-0 items-center gap-3 px-4 lg:gap-5 lg:px-6 ${immersive ? '' : route.name === 'interior' ? 'md:flex landphone:!hidden' : 'md:flex'}`}>
         <a href={hrefFor({ name: 'home' })} className="flex shrink-0 items-center gap-3">
           <BrandLogo size={40} glow />
           <span className="hidden leading-tight min-[1240px]:block">
@@ -260,7 +260,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           </span>
         </div>
       </header>
-      {!immersive && <div className="hidden md:block">{subnav}</div>}
+      {!immersive && <div className={`hidden md:block ${route.name === 'interior' ? 'landphone:!hidden' : ''}`}>{subnav}</div>}
 
       {/* Telefon: başlık (geri · sayfa adı · kilit · profil · daha fazla); 3B keşifte gizlenir, sahne kendi gezinme yolunu gösterir */}
     {!immersive && !explore && route.name !== 'interior' && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
