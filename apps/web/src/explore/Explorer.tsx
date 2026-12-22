@@ -599,6 +599,16 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     // Doku/hücre sahnelerinde (in:) ise nesne panelin arkasında kalmasın diye odak kaydırılır.
     if (c && cam && (shownKeyRef.current === 'body' || shownKeyRef.current.startsWith('in:'))) void panelOffset(c, cam, viewport(), next, true);
   }, []);
+  // Alan boyu değişince (üst çubuk belirir/gizlenir, telefon döner) nesne görünür kısmın ortasında kalsın.
+  useEffect(() => {
+    if (!vp.height || !(shownKeyRef.current === 'body' || shownKeyRef.current.startsWith('in:'))) return;
+    const t = window.setTimeout(() => {
+      const c = controlsRef.current;
+      const cam = cameraRef.current;
+      if (c && cam) void panelOffset(c, cam, vp, coverRef.current, true);
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [vp]);
   useEffect(() => {
     if (!shownKey.startsWith('in:')) return;
     const t = window.setTimeout(() => {
@@ -959,7 +969,11 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   // Vücut seviyesinin arayüzü (sistem menüsü, araçlar, bilgi paneli) yalnızca vücut sahnesinde; iç dünyada seviye paneli.
   const bodyUi = shownKey === 'body' && route.name !== 'interior';
   const navLevel = lv ? lv.level : structure ? 'organ' : system ? 'system' : 'body';
-  const onPhase = (p: Phase) => setPhase(p);
+  const onPhase = (p: Phase) => {
+    // Yavaş karede React ardışık evreleri birleştirir; kök öznitelik her evreyi hemen bildirir.
+    if (rootRef.current) rootRef.current.dataset.transition = p;
+    setPhase(p);
+  };
 
   return (
     <div

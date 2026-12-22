@@ -198,7 +198,7 @@ with sync_playwright() as p:
     page.screenshot(path=SHOTS / "ferritin.png")
     upload(page, "sentetik-kan-tahlili.pdf")
     page.goto(URL + "#/sonuc/b12")
-    page.get_by_text("Ayrıntılar, kanıtlar ve geçmiş").click()
+    check(page.locator("details", has_text="Ayrıntılar, kanıtlar ve geçmiş").first.get_attribute("open") is not None, "sonuç ayrıntıları açık gelir")
     page.get_by_test_id("result-physiology").wait_for()
     rp = page.get_by_test_id("result-physiology")
     t = rp.text_content() or ""

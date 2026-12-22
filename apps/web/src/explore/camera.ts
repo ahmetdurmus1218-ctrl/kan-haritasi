@@ -82,7 +82,8 @@ export function panelOffset(
   animate: boolean,
   distance?: number,
 ) {
-  const dist = distance ?? controls.distance;
+  // Kamera yoldayken anlık uzaklık yanıltır: varacağı konumun uzaklığı kullanılır.
+  const dist = distance ?? controls.getPosition(new Vector3(), true).distanceTo(controls.getTarget(new Vector3(), true));
   const vfov = MathUtils.degToRad(camera.fov);
   const visibleH = 2 * dist * Math.tan(vfov / 2);
   const visibleW = visibleH * camera.aspect;
