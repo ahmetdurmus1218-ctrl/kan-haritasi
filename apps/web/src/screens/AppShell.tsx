@@ -263,7 +263,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       {!immersive && <div className="hidden md:block">{subnav}</div>}
 
       {/* Telefon: başlık (geri · sayfa adı · kilit · profil · daha fazla); 3B keşifte gizlenir, sahne kendi gezinme yolunu gösterir */}
-    {!immersive && !explore && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
+    {!immersive && !explore && route.name !== 'interior' && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
       {home ? <div className="flex items-center gap-2 font-semibold"><BrandLogo size={30}/>Kan Haritası</div> :
         <><button className="min-h-11 min-w-14 text-sm text-accent" onClick={back}>‹ Geri</button>
         <span className="truncate text-sm font-semibold">{title}</span></>}
@@ -289,7 +289,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     <main className={`min-h-0 flex-1 overflow-y-auto ${hidden ? 'privacy-veil' : ''}`}>{children}</main>
 
       {/* Mobil alt çubuk: Ana Ekran · Sistemler · (+ Dosya Yükle) · Sonuçlar · Ayarlar */}
-      <div className={`px-3 pb-2 pt-1 md:hidden ${immersive ? 'hidden' : 'block'}`}>
+      <div className={`px-3 pb-2 pt-1 md:hidden ${immersive || route.name === 'interior' ? 'hidden' : 'block'}`}>
         <nav className="kh-bottombar safe-bottom grid grid-cols-5 px-1" aria-label="Ana gezinme">
           <a href={hrefFor({ name: 'home' })} aria-current={active === 'home' ? 'page' : undefined} className={tab(active === 'home')}>
             <span className={pill(active === 'home')}>

@@ -24,6 +24,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Headlight, type InsideSceneProps, type Shot, bumpySphere, rng, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
 import { Cells, type CellSpec, CurveMovers, Hoppers, type Hop, Tubes, curve, faceOut, fibonacciSphere, makePick } from '../micro';
+import { tagKey } from '../../labels/scan';
 
 /**
  * Yumurtalık ve adet döngüsü (temsili). Önden kesik bir yumurtalık: kortekste çok sayıda ilkel
@@ -130,7 +131,7 @@ const smooth = (k: number) => {
 const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
 
 function pickThrough(onSelect: (key: string | null) => void, key: string, inner: ReadonlyArray<readonly [BufferGeometry, string]>, depth = 1.2) {
-  return (e: ThreeEvent<MouseEvent>) => {
+  return tagKey((e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 8) return;
     e.stopPropagation();
     for (const x of e.intersections) {
@@ -143,7 +144,7 @@ function pickThrough(onSelect: (key: string | null) => void, key: string, inner:
       }
     }
     onSelect(key);
-  };
+  }, key);
 }
 
 function useFreshBounds(root: RefObject<Group | null>) {

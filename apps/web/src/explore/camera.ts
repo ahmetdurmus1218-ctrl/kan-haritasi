@@ -78,7 +78,7 @@ export function panelOffset(
   controls: CameraControlsImpl,
   camera: PerspectiveCamera,
   viewport: { width: number; height: number },
-  cover: { right: number; bottom: number },
+  cover: { right: number; bottom: number; top?: number },
   animate: boolean,
   distance?: number,
 ) {
@@ -89,6 +89,6 @@ export function panelOffset(
   const visibleW = visibleH * camera.aspect;
   const ox = viewport.width > 0 ? (visibleW * cover.right) / viewport.width / 2 : 0;
   // camera-controls odak kaydırmasında y ekseni ters: pozitif değer kamerayı aşağı indirir, nesne yukarı çıkar.
-  const oy = viewport.height > 0 ? (visibleH * cover.bottom) / viewport.height / 2 : 0;
+  const oy = viewport.height > 0 ? (visibleH * (cover.bottom - (cover.top ?? 0))) / viewport.height / 2 : 0;
   return controls.setFocalOffset(ox, oy, 0, animate);
 }

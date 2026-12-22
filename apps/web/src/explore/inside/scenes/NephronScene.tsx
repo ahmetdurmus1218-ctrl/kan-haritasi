@@ -100,7 +100,7 @@ export default function NephronScene({ state, onSelect, reducedMotion, params }:
       </mesh>
       <Tubes curves={[geo.tubule]} radius={0.22} material={tubuleMat} onClick={pick('tubule')} segments={120} radial={16} />
       <Cells cells={geo.podocytes} geometry={podoGeo} material={podoMat} onClick={pick('podocyte')} />
-      <CurveMovers curves={flowCurves} count={reducedMotion ? 60 : 120} geometry={rbcGeo} material={rbcMat} time={time} speed={0.12} size={0.08} flat onClick={pick('rbc')} />
+      <CurveMovers curves={flowCurves} count={reducedMotion ? 60 : 120} geometry={rbcGeo} material={rbcMat} time={time} speed={0.12} size={0.08} onClick={pick('rbc')} />
       <Cells cells={albumin} geometry={small} material={albMat} onClick={pick('albumin')} time={time} animate={(i, t) => ({ scale: i < nAlb ? 1 + 0.08 * Math.sin(t * 4 + i) : 0 })} />
       {/* Kişisel: kandaki kreatinin ve üre (değer yükseldikçe artar) */}
       <CurveMovers curves={flowCurves} count={90} shown={scaled(16, params.crea, 90)} geometry={small} material={creaMat} time={time} speed={0.12} size={0.034} jitter={0.05} seed={31} onClick={pick('creatinine')} />

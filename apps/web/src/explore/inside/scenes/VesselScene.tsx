@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { Headlight, type InsideSceneProps, bumpySphere, rbcGeometry, rng, scaled, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
+import { tagKey } from '../../labels/scan';
 
 /**
  * Damar içi ve LDL–ateroskleroz EĞİTİMSEL SİMÜLASYONU.
@@ -212,8 +213,8 @@ const RETAIN = 14;
 const MONO_N = 5;
 
 export default function VesselScene({ state, onSelect, reducedMotion, params }: InsideSceneProps) {
-  useAtmosphere('#0d0206', FOG, 0.3);
-  useStageCamera(shotFor(state.stage), { min: 0.05, max: 3 }, { position: [0, 0.1, 8.2], target: [0, 0, 0] });
+  useAtmosphere('#0d0206', FOG, 0.3, 1);
+  useStageCamera(shotFor(state.stage), { min: 0.05, max: 3, fitted: true }, { position: [0, 0.1, 8.2], target: [0, 0, 0] });
   const time = useSimClock(state, reducedMotion);
   const stage = state.stage;
 
@@ -549,26 +550,27 @@ export default function VesselScene({ state, onSelect, reducedMotion, params }: 
     }
   });
 
-  const pick = (kind: string) => (e: ThreeEvent<MouseEvent>) => {
+  const kindKey = (kind: string) => (kind === 'oxldl' && stage < 3 ? 'ldl' : kind === 'monocyte' ? (stage >= 6 ? 'foam' : stage >= 5 ? 'macrophage' : 'monocyte') : kind);
+  const pick = (kind: string) => tagKey((e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 8) return;
     e.stopPropagation();
-    let key = kind;
-    if (kind === 'oxldl' && stage < 3) key = 'ldl';
-    if (kind === 'monocyte') key = stage >= 6 ? 'foam' : stage >= 5 ? 'macrophage' : 'monocyte';
+    const key = kindKey(kind);
     selectedInstance.current = e.instanceId !== undefined ? { kind, id: e.instanceId } : null;
     onSelect(key);
-  };
+  }, kindKey(kind));
 
-  const pickWall = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 8) return;
-    e.stopPropagation();
-    selectedInstance.current = null;
-    const p = e.point;
+  const wallKey = (_: number | undefined, p: Vector3) => {
     const th = Math.atan2(p.y, p.x);
     const dth = Math.atan2(Math.sin(th - LESION_THETA), Math.cos(th - LESION_THETA));
     const near = Math.abs(dth) < 0.6 && Math.abs(p.z - LESION_Z) < 1.3;
-    onSelect(near && stage >= 7 ? 'plaque' : near && stage >= 2 ? 'wall' : 'endothelium');
+    return near && stage >= 7 ? 'plaque' : near && stage >= 2 ? 'wall' : 'endothelium';
   };
+  const pickWall = tagKey((e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 8) return;
+    e.stopPropagation();
+    selectedInstance.current = null;
+    onSelect(wallKey(undefined, e.point));
+  }, wallKey);
 
   return (
     <group>

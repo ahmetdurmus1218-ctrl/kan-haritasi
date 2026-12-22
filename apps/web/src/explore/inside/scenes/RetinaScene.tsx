@@ -524,7 +524,6 @@ export default function RetinaScene({ state, onSelect, reducedMotion, params }: 
         time={time}
         speed={0.045}
         size={0.1}
-        flat
         seed={13}
         onClick={pick('rbc')}
         color={(_u, i, out) => (i < 70 * glyc ? out.copy(red).lerp(sugared, 0.7) : out.copy(red))}

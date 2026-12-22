@@ -199,7 +199,7 @@ export const CIRCULATORY: OrganInteriorDefinition[] = [
     st('cells', 'content', 'interior', 'Tek sıra alyuvar', 'Alyuvarlar hemoglobinle oksijen taşır.', { focus: 'contents', biomarkers: ['hemoglobin', 'rbc'], chain: 'oxygen' }),
     st('exchange', 'process', 'interior', 'Madde alışverişi', 'Oksijen ve besinler dokuya, CO₂ ve atıklar kana geçer; sıvı basınç farkıyla dışarı süzülüp geri döner.', { focus: 'exchange', chain: 'oxygen', next: [{ to: 'ic.venule', label: 'Sonrası: venüller' }, { to: 'tissue.alveolus', label: 'Akciğerde: alveol kılcalı' }] }),
     st('wall', 'wall', 'tissue', 'Duvarı incele', 'Yalnızca endotel ve bazal zar (bazı organlarda delikli).', { focus: 'wall' }),
-    st('endothelial-cell', 'cell', 'cell', 'Endotel hücresi', 'Kılcal duvarının tamamı.', { node: 'cell.endothelial', scene: 'kan' }),
+    st('endothelial-cell', 'cell', 'cell', 'Endotel hücresi', 'Kılcal duvarının tamamı.', { node: 'cell.endothelial', scene: 'damar' }),
   ], { anchor: 'cell.endothelial', personalDataBindings: ['hemoglobin', 'rbc'] }),
   vessel('ic.venule', 'Venül', 'small', false, 'Kılcallardan kanı toplayan küçük toplardamarlar.', [
     ...BLOOD_STAGES('Kılcallardan gelen kan yavaş akar; inflamasyonda akyuvarlar en çok buradan dokuya geçer.', [{ to: 'ic.vein', label: 'Sonrası: venler' }, { to: 'ic.capillary', label: 'Öncesi: kılcal' }]),

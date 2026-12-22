@@ -390,6 +390,103 @@ export function centerline(part: ModelPart, axis: 'x' | 'y', slices = 10): Vecto
   return sum.filter((s) => s.n > 0).map((s) => s.v.divideScalar(s.n));
 }
 
+/** Yollar erkek referansında yazıldı; kadın modelinde aynı organın kutusuna taşınır. */
+function placer(id: FlowOrgan, parts: ModelPart[], body: BodyModel): (p: Pt) => Vector3 {
+  const own = id === 'airways' ? 'lungs' : id;
+  const ref = REF[own];
+  const box = new Box3();
+  for (const p of parts) if (p.structure === own) box.union(p.box);
+  return (p) => {
+    if (body === 'male' || !ref || box.isEmpty()) return new Vector3(...p);
+    return new Vector3(...([0, 1, 2] as const).map((i) => box.min.getComponent(i) + ((p[i] - ref[i]!) / (ref[i + 3]! - ref[i]!)) * (box.max.getComponent(i) - box.min.getComponent(i))));
+  };
+}
+
+export type Route = Omit<Path, 'points'> & { points: Vector3[] };
+
+/** Organın akış yolları, vücut koordinatlarında: elle yazılmış yollar + gerçek parçaların orta çizgileri. */
+function routesOf(id: FlowOrgan, drawn: ModelPart[], place: (p: Pt) => Vector3): Route[] {
+  const out: Route[] = [];
+  const addPath = (points: Vector3[], p: Omit<Path, 'points'>) => void (points.length > 1 && out.push({ ...p, points }));
+  for (const p of SPECS[id].paths ?? []) addPath(p.points.map(id === 'ovaries' ? (x) => new Vector3(...x) : place), p);
+
+  // Gerçek parçanın orta çizgisinden türetilen yollar
+  const line = (match: (p: ModelPart) => boolean, axis: 'x' | 'y') => drawn.filter(match).map((p) => centerline(p, axis));
+  if (id === 'spleen') {
+    const hub = drawn.find((p) => p.label === 'hilum')?.box.getCenter(new Vector3());
+    const tail = hub ? [hub, hub.clone().add(new Vector3(0.012, 0.012, -0.012))] : [];
+    for (const l of line((p) => /artery/i.test(p.label ?? ''), 'x')) addPath([...l, ...tail], { width: 0.0018, tint: '#ff8f7a', bare: true, count: 9, speed: 0.2 });
+    for (const l of line((p) => /vein/i.test(p.label ?? ''), 'x')) addPath([...l, ...tail].reverse(), { width: 0.0018, tint: '#9fc0ff', bare: true, count: 9, speed: 0.16 });
+  }
+  if (id === 'urinary-tract') {
+    const pelvis = drawn.filter((p) => p.label === 'renal-pelvis');
+    const bladder = drawn.find((p) => p.label === 'bladder')?.box.getCenter(new Vector3());
+    for (const u of drawn.filter((p) => p.label === 'ureter')) {
+      const c = centerline(u, 'y', 14).reverse();
+      const from = pelvis.map((p) => p.box.getCenter(new Vector3())).sort((a, b) => a.distanceTo(c[0]!) - b.distanceTo(c[0]!))[0];
+      addPath([...(from ? [from] : []), ...c, ...(bladder ? [bladder] : [])], { width: 0.0024, tint: '#ffe08a', bare: true, count: 5, speed: 0.13 });
+    }
+  }
+  if (id === 'gallbladder') {
+    const sac = drawn.find((p) => p.label === 'gallbladder');
+    const ducts = drawn.find((p) => p.label === 'bile-ducts');
+    if (sac && ducts) {
+      const mid = sac.box.getCenter(new Vector3());
+      const c = centerline(ducts, 'y', 12).reverse();
+      const join = c.reduce((a, b) => (b.distanceTo(mid) < a.distanceTo(mid) ? b : a));
+      // Boyun: safra yollarına en yakın köşe; dip: ondan en uzak köşe
+      const pos = sac.geometry.getAttribute('position');
+      let neck = mid;
+      let fundus = mid;
+      const v = new Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(sac.matrix);
+        if (neck === mid || v.distanceTo(join) < neck.distanceTo(join)) neck = v.clone();
+        if (fundus === mid || v.distanceTo(join) > fundus.distanceTo(join)) fundus = v.clone();
+      }
+      addPath([fundus.lerp(mid, 0.3), mid, neck, ...c.slice(c.indexOf(join) + 1)], { width: 0.0014, tint: '#dff08e', bare: true, count: 10, speed: 0.2 });
+    }
+  }
+  if (id === 'eyes') {
+    const globe = drawn.find((p) => p.label === 'sclera')?.box;
+    const lens = drawn.find((p) => p.label === 'lens')?.box.getCenter(new Vector3());
+    const macula = drawn.find((p) => p.label === 'macula')?.box.getCenter(new Vector3());
+    if (globe && lens && macula)
+      for (const i of [-1, 0, 1]) {
+        const y = lens.y + i * 0.0032;
+        addPath([new Vector3(lens.x, y, globe.max.z + 0.018), new Vector3(lens.x, y, globe.max.z + 0.001), new Vector3(lens.x, lens.y + i * 0.0024, lens.z), macula], { width: 0.00022, tint: '#fff2b0', count: 4 });
+      }
+  }
+  if (id === 'thyroid') {
+    const gland = drawn.find((p) => p.structure === 'thyroid' && p.label !== 'parathyroid');
+    for (const v of drawn.filter((p) => /jugular/i.test(p.label ?? ''))) {
+      const c = centerline(v, 'y', 6).reverse();
+      const side = Math.sign(c[0]!.x - (gland?.box.getCenter(new Vector3()).x ?? 0));
+      if (!gland) continue;
+      const g = gland.box.getCenter(new Vector3());
+      const start = new Vector3(g.x + side * 0.014, g.y - 0.002, g.z);
+      addPath([start, new Vector3(g.x + side * 0.02, g.y - 0.008, g.z - 0.004), ...c.filter((p) => p.y < g.y - 0.012)], { width: 0.001, tint: '#ffd27a', bare: true, count: 8, speed: 0.22 });
+    }
+  }
+  if (id === 'ear') {
+    // İç kulak (koklea): açık lisanslı gerçek model yok; şematik sarmal.
+    const pts = Array.from({ length: 60 }, (_, i) => {
+      const a = (i / 59) * Math.PI * 5;
+      const rad = 0.0048 * (1 - (i / 59) * 0.8);
+      return place([-0.0385, 0.7795, 0.0068]).add(new Vector3((i / 59) * 0.0038, Math.sin(a) * rad, Math.cos(a) * rad));
+    });
+    addPath(pts, { width: 0.0009, tint: '#a9b8ff', count: 5, speed: 0.3 });
+  }
+  return out;
+}
+
+/** Bütün vücut sahnesinde (kesitte) çizilecek akış yolları. */
+export function bodyRoutes(id: string, parts: ModelPart[], body: BodyModel): Route[] {
+  if (!isFlowOrgan(id)) return [];
+  const drawn = parts.filter((p) => SPECS[id].look(p, p.box.getCenter(new Vector3())));
+  return routesOf(id, drawn, placer(id, parts, body));
+}
+
 export function integrated(id: FlowOrgan, parts: ModelPart[], body: BodyModel = 'male') {
   const spec = SPECS[id];
   const group = new Group();
@@ -462,15 +559,7 @@ export function integrated(id: FlowOrgan, parts: ModelPart[], body: BodyModel = 
     depth = b.max.z - b.min.z;
   }
 
-  // Yollar erkek referansında yazıldı; kadın modelinde aynı organın kutusuna taşınır.
-  const ref = REF[id === 'airways' ? 'lungs' : id];
-  const own = new Box3();
-  for (const p of parts) if (p.structure === (id === 'airways' ? 'lungs' : id)) own.union(p.box);
-  const place = (p: Pt): Vector3 => {
-    const v = new Vector3(...p);
-    if (body === 'male' || !ref || own.isEmpty()) return v;
-    return new Vector3(...([0, 1, 2] as const).map((i) => own.min.getComponent(i) + ((p[i] - ref[i]!) / (ref[i + 3]! - ref[i]!)) * (own.max.getComponent(i) - own.min.getComponent(i))));
-  };
+  const place = placer(id, parts, body);
   const dot = new SphereGeometry(1, 10, 8);
   extra.add(dot);
   const addPath = (points: Vector3[], p: Omit<Path, 'points'>) => {
@@ -507,75 +596,8 @@ export function integrated(id: FlowOrgan, parts: ModelPart[], body: BodyModel = 
       });
     }
   };
-  for (const p of spec.paths ?? []) addPath(p.points.map(id === 'ovaries' ? (x) => new Vector3(...x) : place), p);
+  for (const r of routesOf(id, drawn, place)) addPath(r.points, r);
 
-  // Gerçek parçanın orta çizgisinden türetilen yollar
-  const line = (match: (p: ModelPart) => boolean, axis: 'x' | 'y') => drawn.filter(match).map((p) => centerline(p, axis));
-  if (id === 'spleen') {
-    const hub = drawn.find((p) => p.label === 'hilum')?.box.getCenter(new Vector3());
-    const tail = hub ? [hub, hub.clone().add(new Vector3(0.012, 0.012, -0.012))] : [];
-    for (const l of line((p) => /artery/i.test(p.label ?? ''), 'x')) addPath([...l, ...tail], { width: 0.0018, tint: '#ff8f7a', bare: true, count: 9, speed: 0.2 });
-    for (const l of line((p) => /vein/i.test(p.label ?? ''), 'x')) addPath([...l, ...tail].reverse(), { width: 0.0018, tint: '#9fc0ff', bare: true, count: 9, speed: 0.16 });
-  }
-  if (id === 'urinary-tract') {
-    const pelvis = drawn.filter((p) => p.label === 'renal-pelvis');
-    const bladder = drawn.find((p) => p.label === 'bladder')?.box.getCenter(new Vector3());
-    for (const u of drawn.filter((p) => p.label === 'ureter')) {
-      const c = centerline(u, 'y', 14).reverse();
-      const from = pelvis.map((p) => p.box.getCenter(new Vector3())).sort((a, b) => a.distanceTo(c[0]!) - b.distanceTo(c[0]!))[0];
-      addPath([...(from ? [from] : []), ...c, ...(bladder ? [bladder] : [])], { width: 0.0024, tint: '#ffe08a', bare: true, count: 5, speed: 0.13 });
-    }
-  }
-  if (id === 'gallbladder') {
-    const sac = drawn.find((p) => p.label === 'gallbladder');
-    const ducts = drawn.find((p) => p.label === 'bile-ducts');
-    if (sac && ducts) {
-      const mid = sac.box.getCenter(new Vector3());
-      const c = centerline(ducts, 'y', 12).reverse();
-      const join = c.reduce((a, b) => (b.distanceTo(mid) < a.distanceTo(mid) ? b : a));
-      // Boyun: safra yollarına en yakın köşe; dip: ondan en uzak köşe
-      const pos = sac.geometry.getAttribute('position');
-      let neck = mid;
-      let fundus = mid;
-      const v = new Vector3();
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(sac.matrix);
-        if (neck === mid || v.distanceTo(join) < neck.distanceTo(join)) neck = v.clone();
-        if (fundus === mid || v.distanceTo(join) > fundus.distanceTo(join)) fundus = v.clone();
-      }
-      addPath([fundus.lerp(mid, 0.3), mid, neck, ...c.slice(c.indexOf(join) + 1)], { width: 0.0014, tint: '#dff08e', bare: true, count: 10, speed: 0.2 });
-    }
-  }
-  if (id === 'eyes') {
-    const globe = drawn.find((p) => p.label === 'sclera')?.box;
-    const lens = drawn.find((p) => p.label === 'lens')?.box.getCenter(new Vector3());
-    const macula = drawn.find((p) => p.label === 'macula')?.box.getCenter(new Vector3());
-    if (globe && lens && macula)
-      for (const i of [-1, 0, 1]) {
-        const y = lens.y + i * 0.0032;
-        addPath([new Vector3(lens.x, y, globe.max.z + 0.018), new Vector3(lens.x, y, globe.max.z + 0.001), new Vector3(lens.x, lens.y + i * 0.0024, lens.z), macula], { width: 0.00022, tint: '#fff2b0', count: 4 });
-      }
-  }
-  if (id === 'thyroid') {
-    const gland = drawn.find((p) => p.structure === 'thyroid' && p.label !== 'parathyroid');
-    for (const v of drawn.filter((p) => /jugular/i.test(p.label ?? ''))) {
-      const c = centerline(v, 'y', 6).reverse();
-      const side = Math.sign(c[0]!.x - (gland?.box.getCenter(new Vector3()).x ?? 0));
-      if (!gland) continue;
-      const g = gland.box.getCenter(new Vector3());
-      const start = new Vector3(g.x + side * 0.014, g.y - 0.002, g.z);
-      addPath([start, new Vector3(g.x + side * 0.02, g.y - 0.008, g.z - 0.004), ...c.filter((p) => p.y < g.y - 0.012)], { width: 0.001, tint: '#ffd27a', bare: true, count: 8, speed: 0.22 });
-    }
-  }
-  if (id === 'ear') {
-    // İç kulak (koklea): açık lisanslı gerçek model yok; şematik sarmal.
-    const pts = Array.from({ length: 60 }, (_, i) => {
-      const a = (i / 59) * Math.PI * 5;
-      const rad = 0.0048 * (1 - (i / 59) * 0.8);
-      return place([-0.0385, 0.7795, 0.0068]).add(new Vector3((i / 59) * 0.0038, Math.sin(a) * rad, Math.cos(a) * rad));
-    });
-    addPath(pts, { width: 0.0009, tint: '#a9b8ff', count: 5, speed: 0.3 });
-  }
   if (id === 'ovaries') {
     const o = drawn.find((p) => p.structure === 'ovaries' && p.box.getCenter(new Vector3()).x < 0);
     if (o) {

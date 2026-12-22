@@ -59,7 +59,7 @@ const ACH_N = 60;
 
 const SHOTS = [
   { position: [-0.6, 2.6, 10.2], target: [-0.6, -0.1, 0] },
-  { position: [4.4, 0.2, 5.6], target: [3.1, -0.9, 1.1] },
+  { position: [4.4, -0.7, 5.8], target: [3.1, -1.75, 1.2] },
   { position: [-1.3, 2.5, 3.9], target: [-2.6, 1.15, 1.0] },
   { position: [3.8, -1.2, 5.0], target: [3.2, -2.3, 1.5] },
   { position: [3.2, -1.9, 4.6], target: [3.2, -2.4, 1.5] },

@@ -2,6 +2,8 @@ import { useMemo, useRef } from 'react';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
 import { CapsuleGeometry, Color, type InstancedMesh, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from 'three';
 import { Headlight, type InsideSceneProps, bumpySphere, rbcGeometry, rng, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
+import { makePick } from '../micro';
+import { tagKey } from '../../labels/scan';
 
 /**
  * Kan hücreleri (temsili, "3D kan yayması"): plazmada süzülen alyuvarlar, beş akyuvar türü ve
@@ -240,16 +242,13 @@ export default function BloodScene({ state, onSelect, reducedMotion, params }: I
     }
   });
 
-  const pick = (key: string) => (e: ThreeEvent<MouseEvent>) => {
+  const pick = makePick(onSelect);
+  const wbcKey = (i: number | undefined) => (i !== undefined ? (wbcTypes.current[i] ?? 'wbc') : 'wbc');
+  const pickWbc = tagKey((e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 8) return;
     e.stopPropagation();
-    onSelect(key);
-  };
-  const pickWbc = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 8) return;
-    e.stopPropagation();
-    onSelect(e.instanceId !== undefined ? (wbcTypes.current[e.instanceId] ?? 'wbc') : 'wbc');
-  };
+    onSelect(wbcKey(e.instanceId));
+  }, wbcKey);
 
   const totalWbc = TYPES.length * WBC_MAX;
   return (

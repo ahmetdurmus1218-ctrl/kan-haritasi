@@ -17,6 +17,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Headlight, type InsideSceneProps, type Shot, bumpySphere, rbcGeometry, rng, scaled, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
 import { Cells, type CellSpec, CurveMovers, Hoppers, type Hop, Tubes, curve, faceOut, fibonacciSphere, makePick } from '../micro';
+import { tagKey } from '../../labels/scan';
 
 /**
  * Lenf düğümü ve bağışıklık yanıtı (temsili). Fasulye biçimli düğüm önden kesik çizilir: arkada
@@ -137,7 +138,7 @@ function antibody(): BufferGeometry {
 }
 
 function pickThrough(onSelect: (key: string | null) => void, key: string, inner: ReadonlyArray<readonly [BufferGeometry, string]>, depth = 1.2) {
-  return (e: ThreeEvent<MouseEvent>) => {
+  return tagKey((e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 8) return;
     e.stopPropagation();
     for (const x of e.intersections) {
@@ -150,7 +151,7 @@ function pickThrough(onSelect: (key: string | null) => void, key: string, inner:
       }
     }
     onSelect(key);
-  };
+  }, key);
 }
 
 function useFreshBounds(root: RefObject<Group | null>) {
@@ -399,7 +400,7 @@ export default function LymphScene({ state, onSelect, reducedMotion, params }: I
 
       {/* Kan damarı */}
       <Tubes curves={VESSELS} radius={0.14} material={vesselMat} onClick={pick('vessel')} segments={80} radial={12} />
-      <CurveMovers curves={VESSELS} count={26} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.12} flat jitter={0.1} seed={53} onClick={pick('vessel')} />
+      <CurveMovers curves={VESSELS} count={26} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.12} jitter={0.1} seed={53} onClick={pick('vessel')} />
       <CurveMovers curves={VESSELS} count={48} shown={scaled(8, wbc, 48)} geometry={wbcGeo} material={wbcMat} time={time} speed={0.035} size={0.075} jitter={0.1} seed={59} onClick={pick('vessel')} />
 
       {/* Bellek hücreleri */}

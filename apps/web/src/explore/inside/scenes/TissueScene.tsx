@@ -202,7 +202,6 @@ function LayerView({ p, geos, active, pick, time, edges, box, rbcGeo, rbcMat, gr
 export default function TissueScene({ state, onSelect, reducedMotion, depth = 0 }: InsideSceneProps) {
   const profile = tissueProfile(state.scene)!;
   const layout = useMemo(() => layoutTissue(profile), [profile]);
-  useAtmosphere(profile.background, [profile.background, 12, 34], 0.45);
   const stageFocus = state.stage > 0 ? profile.process_stages[state.stage - 1]?.focus : undefined;
   const active = state.selected ?? stageFocus ?? null;
   // Masaüstünde sağ panel tuvalin sağ üçte birini örter; blok görünen alana kaydırılır.
@@ -210,6 +209,7 @@ export default function TissueScene({ state, onSelect, reducedMotion, depth = 0 
   // Dikey (telefon) ekranda 8 birim genişliğindeki blok sığsın diye kamera geri çekilir.
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const back = aspect < 1 ? Math.min(2.2, 1.1 / aspect) : 1;
+  useAtmosphere(profile.background, [profile.background, 12, 34], 0.45, back);
   const shift = wide ? 3 : 0.4;
   const pull = (sh: { position: [number, number, number]; target: [number, number, number] }, k = back) => ({
     target: sh.target,
@@ -219,7 +219,7 @@ export default function TissueScene({ state, onSelect, reducedMotion, depth = 0 
   // Derinlik arttıkça (kript → epitel → hücre) kamera katmana yaklaşır: ölçek gerçekten değişir.
   const shot = layer ? pull(layer, Math.sqrt(back) * Math.pow(0.62, depth)) : pull(overviewShot(layout, shift));
   const overview = pull(overviewShot(layout, shift));
-  useStageCamera(shot, { min: 0.3, max: 20 * back }, { position: [overview.position[0] + 2, overview.position[1] + 2, overview.position[2] + 5], target: overview.target });
+  useStageCamera(shot, { min: 0.3, max: 20 * back, fitted: true }, { position: [overview.position[0] + 2, overview.position[1] + 2, overview.position[2] + 5], target: overview.target });
   const time = useSimClock(state, reducedMotion);
   const pick = makePick(onSelect);
   const geos = useGeos();

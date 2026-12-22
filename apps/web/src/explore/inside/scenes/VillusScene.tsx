@@ -45,7 +45,7 @@ const COLON = { x0: 3.3, x1: 6.3, z0: -2.2, z1: 1.2, top: -1.3 };
 
 const SHOTS = [
   { position: [1.8, 2.6, 9.8], target: [0.2, -0.4, -0.2] },
-  { position: [0.55, 0.6, 1.95], target: [-0.35, 0.25, 0.8] },
+  { position: [0.75, 0.6, 1.95], target: [-0.2, 0.25, 0.8] },
   { position: [0.2, 0.3, 3.6], target: [-0.8, -0.1, 0.6] },
   { position: [-2.2, 0.4, 4.2], target: [-1.2, -0.6, 0.4] },
   { position: [0.5, 1.2, 3.6], target: [-0.8, 0.1, 0.6] },
@@ -338,7 +338,7 @@ export default function VillusScene({ state, onSelect, reducedMotion, params }: 
       <Cells cells={geo.mv} geometry={mvGeo} material={mvMat} onClick={pick('microvilli')} />
       <Hoppers hops={geo.gobletHops} count={30} geometry={small} material={mucusMat} time={time} duration={2.6} size={0.035} seed={3} active={stage === 1} onClick={pick('goblet')} />
       <Tubes curves={geo.capillaries} radius={0.035} material={capMat} onClick={pick('capillary')} segments={120} radial={8} />
-      <CurveMovers curves={geo.capillaries} count={45} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.06} flat onClick={pick('capillary')} />
+      <CurveMovers curves={geo.capillaries} count={45} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.06} onClick={pick('capillary')} />
       <Tubes curves={[geo.lymph]} radius={0.085} material={lactealMat} onClick={pick('lacteal')} segments={80} radial={12} />
       <mesh position={lactealTip} material={lactealMat} onClick={pick('lacteal')}>
         <sphereGeometry args={[0.085, 16, 12]} />

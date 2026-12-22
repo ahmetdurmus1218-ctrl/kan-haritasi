@@ -95,14 +95,73 @@ function layerFor(def: OrganInteriorDefinition, node: string | undefined): numbe
 }
 
 /**
- * Her basamağın sahnesi tek geçişte çözülür. Aynı eğitsel sahneyi paylaşan ardışık basamaklar o sahnenin
- * bir sonraki aşamasına (yakın plan kamera çekimine) ilerler; sahnesi olmayan hücre/molekül basamağı bir
+ * İç dünya basamağı → sahnenin onu GERÇEKTEN gösteren aşaması (ve vurgulanan nesne). Anahtar basamak kimliği ya da
+ * "organ/basamak". Burada olmayan basamak sahnenin ilk aşamasını kullanır: sırayla ilerletmek, "Sinaps" basamağında
+ * miyelini göstermek gibi yanlış eşleşmeler doğuruyordu.
+ */
+type Shown = [stage: number, object?: string];
+const SCENE_STAGE: Partial<Record<InsideId, Record<string, Shown>>> = {
+  sarkomer: { fiber: [0], fibers: [0], sarcomere: [1, 'sarcomere'], 'actin-myosin': [4, 'myosin'], motor: [4, 'myosin'], atp: [5, 'atp'] },
+  kalpkasi: { myocardium: [0], cardiomyocyte: [1, 'cardiomyocyte'], cell: [0, 'cardiomyocyte'] },
+  mide: { mucosa: [0], parietal: [2, 'parietal'], 'intrinsic-factor': [5, 'intrinsic'] },
+  villus: { mucosa: [0], villus: [0, 'villus'], enterocyte: [1, 'enterocyte'], microvilli: [1, 'microvilli'], transport: [2, 'glucose'] },
+  lobul: { lobule: [0], triad: [1, 'portal'], sinusoid: [1, 'sinusoid'], hepatocyte: [2, 'hepatocyte'], bile: [3, 'bile'], metabolism: [2, 'hepatocyte'] },
+  damar: { endothelium: [0, 'endothelium'], 'endothelial-cell': [0, 'endothelium'], ldl: [2, 'ldl'] },
+  alveol: { 'alveolar-wall': [0], type1: [0, 'type1'], type2: [4, 'type2'], capillary: [1, 'capillary'], endothelium: [1, 'capillary'], surfactant: [4, 'type2'] },
+  nefron: { nephron: [0], glomerulus: [1, 'glomerulus'], proximal: [3, 'tubule'], henle: [3, 'tubule'], distal: [3, 'tubule'], collecting: [3, 'tubule'], podocyte: [2, 'podocyte'], 'pct-cell': [3, 'tubule'], aquaporin: [3, 'water'] },
+  noron: {
+    cortex: [0],
+    layers: [0],
+    tissue: [0],
+    white: [3, 'myelin'],
+    'white-matter': [3, 'myelin'],
+    'brain.white-matter/tissue': [3, 'myelin'],
+    'brain.corpus-callosum/tissue': [3, 'myelin'],
+    network: [0],
+    neuron: [0, 'soma'],
+    pyramidal: [0, 'soma'],
+    cell: [0, 'soma'],
+    axon: [3, 'axon'],
+    myelin: [3, 'myelin'],
+    oligodendrocyte: [3, 'oligodendrocyte'],
+    synapse: [4, 'synapse'],
+    vesicles: [4, 'vesicle'],
+    transmitter: [4, 'receptor'],
+    neurotransmitter: [4, 'transmitter'],
+    signal: [2, 'axon'],
+    'sub.synapse/signal': [5, 'dendrite'],
+    'brain.frontal/signal': [4, 'transmitter'],
+    'brain.parietal/signal': [4, 'transmitter'],
+    'brain.temporal/signal': [4, 'transmitter'],
+    'brain.occipital/signal': [4, 'transmitter'],
+    'brain.insula/signal': [4, 'transmitter'],
+  },
+  retina: { 'retina-layers': [1], layers: [1], 'photoreceptor-cell': [2, 'rod'], photoreceptor: [2, 'rod'], phototransduction: [3, 'rod'] },
+  koklea: { 'corti-tissue': [1], corti: [3, 'haircell'], basilar: [2, 'basilar'], 'hair-cell': [3, 'haircell'], hair: [3, 'haircell'], stereocilia: [3, 'stereocilia'], channel: [3, 'stereocilia'] },
+  adacik: { islet: [0], beta: [1, 'beta'], insulin: [3, 'insulin'] },
+  folikul: { follicle: [0, 'follicle'] },
+  ovaryum: { follicle: [0, 'follicle'], granulosa: [1, 'granulosa'], estradiol: [1, 'estrogen'] },
+  testis: { tissue: [0, 'tubule'] },
+  osteon: { osteon: [1, 'osteon'] },
+  ilik: { tissue: [0] },
+  deri: { tissue: [0], layers: [1, 'epidermis'], keratinocyte: [1, 'keratinocyte'], fibroblast: [0, 'collagen'] },
+  lenf: { tissue: [0], lymphocyte: [3, 'bcell'] },
+  hormon: { neuron: [0] },
+};
+
+/** Basamağın sahne aşaması açıkça tanımlı mı? (birim testi için) */
+export const stageIsMapped = (organ: string, stage: string, id: InsideId): boolean => !!(SCENE_STAGE[id]?.[`${organ}/${stage}`] ?? SCENE_STAGE[id]?.[stage]);
+
+/**
+ * Her basamağın sahnesi tek geçişte çözülür. Aynı eğitsel sahnenin aynı aşamasını paylaşan basamaklarda kamera her
+ * seferinde biraz daha yaklaşır (depth) ve anlatılan nesne aydınlanır; sahnesi olmayan hücre/molekül basamağı bir
  * önceki sahnenin devamını kullanır, o da yoksa genel hücre sahnesine iner. Böylece her basamakta kamera
  * gerçekten hareket eder ve ölçek değişir.
  */
 export function resolveScenes(def: OrganInteriorDefinition): LevelScene[] {
   const insideCount = interiorExperience(def).inside.length;
   const used = new Map<InsideId, number>();
+  const seen = new Map<string, number>();
   const hasLayers = (def.wallLayers?.length ?? 0) > 0;
   let prev: { id: InsideId; stage: number; depth: number } | null = null;
   // Doku atlası: ilk basamak bütün katmanlar; sonrakiler epitel/mukoza katmanına giderek yaklaşır
@@ -116,9 +175,15 @@ export function resolveScenes(def: OrganInteriorDefinition): LevelScene[] {
     const n = used.get(id) ?? 0;
     used.set(id, n + 1);
     if (INSIDE[id].kind === 'atlas') return atlas(id, n);
-    const stage = Math.min(n, stagesOf(id) - 1);
+    return exact(id, st);
+  };
+  const exact = (id: InsideId, st: InteriorStage): LevelScene => {
+    const [want, object] = SCENE_STAGE[id]?.[`${def.organId}/${st.id}`] ?? SCENE_STAGE[id]?.[st.id] ?? [0];
+    const stage = Math.min(want, stagesOf(id) - 1);
+    const depth = seen.get(`${id}:${stage}`) ?? 0;
+    seen.set(`${id}:${stage}`, depth + 1);
     prev = { id, stage, depth: 0 };
-    return { kind: 'inside', id, stage, selected: objectFor(id, st.node), depth: 0 };
+    return { kind: 'inside', id, stage, selected: object && INSIDE_CONTENT[id]?.objects[object] ? object : objectFor(id, st.node), depth };
   };
   return def.stages.map((st, i): LevelScene => {
     const level = levelOf(st);
@@ -142,11 +207,7 @@ export function resolveScenes(def: OrganInteriorDefinition): LevelScene[] {
     // Hücre / molekül: önceki sahnenin bir sonraki aşaması, yoksa genel hücre sahnesi.
     const p = prev as { id: InsideId; stage: number; depth: number } | null;
     if (p && INSIDE[p.id].kind === 'atlas') return atlas(p.id, p.depth + 1);
-    if (p) {
-      const stage = Math.min(p.stage + 1, stagesOf(p.id) - 1);
-      prev = { id: p.id, stage, depth: 0 };
-      return { kind: 'inside', id: p.id, stage, selected: objectFor(p.id, st.node), depth: 0 };
-    }
+    if (p && p.id !== 'hucre') return exact(p.id, st);
     const cellStage = level === 'molecule' ? stagesOf('hucre') - 2 : 0;
     prev = { id: 'hucre', stage: cellStage, depth: 0 };
     return { kind: 'inside', id: 'hucre', stage: cellStage, selected: null, depth: 0 };

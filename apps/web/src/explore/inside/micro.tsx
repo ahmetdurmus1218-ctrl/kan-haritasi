@@ -1,8 +1,9 @@
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import { type ThreeEvent, useFrame } from '@react-three/fiber';
-import { type BufferGeometry, CatmullRomCurve3, Color, type Curve, type InstancedMesh, type Material, Matrix4, Quaternion, TubeGeometry, Vector3 } from 'three';
+import { type BufferGeometry, CatmullRomCurve3, Color, type Curve, type InstancedMesh, type Material, MathUtils, Matrix4, Quaternion, TubeGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng } from './kit';
+import { tagKey } from '../labels/scan';
 
 /**
  * Mikro sahneler için yeniden kullanılabilir yapı taşları: damar/kanal tüpleri, eğri boyunca
@@ -13,11 +14,12 @@ import { rng } from './kit';
 export type Pick = (key: string) => (e: ThreeEvent<MouseEvent>) => void;
 
 export function makePick(onSelect: (key: string | null) => void): Pick {
-  return (key) => (e) => {
-    if (e.delta > 8) return;
-    e.stopPropagation();
-    onSelect(key);
-  };
+  return (key) =>
+    tagKey((e: ThreeEvent<MouseEvent>) => {
+      if (e.delta > 8) return;
+      e.stopPropagation();
+      onSelect(key);
+    }, key);
 }
 
 const M = new Matrix4();
@@ -64,6 +66,20 @@ export function Tubes({
   return <mesh geometry={geometry} material={material} onClick={onClick} visible={visible} />;
 }
 
+const W = new Vector3();
+const AIM = new Vector3();
+/**
+ * Kamera ile bakılan şeyin arasına giren tanecik küçülerek kaybolur (tek molekül ekranı kapatmasın). `reach`: kameranın
+ * baktığı noktaya uzaklığı; ölçü buna göredir, böylece her yakınlaştırmada aynı davranır.
+ */
+export function clearance(mesh: InstancedMesh, p: Vector3, eye: Vector3, reach: number): number {
+  return MathUtils.smoothstep(W.copy(p).applyMatrix4(mesh.matrixWorld).distanceTo(eye), reach * 0.38, reach * 0.68);
+}
+function reachOf(controls: unknown, eye: Vector3): number {
+  const c = controls as { getTarget?: (out: Vector3) => Vector3 } | null;
+  return c?.getTarget ? c.getTarget(AIM).distanceTo(eye) : 0.8;
+}
+
 /** Eğriler boyunca akan nesneler (ör. kılcalda alyuvar). */
 export function CurveMovers({
   curves,
@@ -79,7 +95,6 @@ export function CurveMovers({
   color,
   onClick,
   visible = true,
-  flat = false,
   shown,
 }: {
   curves: Curve<Vector3>[];
@@ -99,7 +114,6 @@ export function CurveMovers({
   color?: (u: number, i: number, out: Color) => Color;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   visible?: boolean;
-  flat?: boolean;
 }) {
   const ref = useRef<InstancedMesh>(null);
   const data = useMemo(() => {
@@ -114,9 +128,10 @@ export function CurveMovers({
     }));
   }, [count, curves.length, seed, jitter]);
 
-  useFrame(() => {
+  useFrame(({ camera, controls }) => {
     const mesh = ref.current;
     if (!mesh) return;
+    const reach = reachOf(controls, camera.position);
     const t = time.current ?? 0;
     mesh.count = Math.min(data.length, Math.max(0, shown ?? data.length));
     for (let i = 0; i < mesh.count; i++) {
@@ -125,8 +140,7 @@ export function CurveMovers({
       const u = (d.o + t * speed * d.v) % 1;
       cv.getPointAt(u, P).add(d.j);
       Q.setFromAxisAngle(d.axis, d.spin + t * tumble);
-      if (flat) S.set(size, size, size);
-      else S.setScalar(size);
+      S.setScalar(size * clearance(mesh, P, camera.position, reach));
       M.compose(P, Q, S);
       mesh.setMatrixAt(i, M);
       if (color) mesh.setColorAt(i, color(u, i, C));
@@ -181,9 +195,10 @@ export function Hoppers({
     return Array.from({ length: count }, (_, i) => ({ h: i % Math.max(1, hops.length), o: r(), v: 0.8 + r() * 0.4 }));
   }, [count, hops.length, seed]);
 
-  useFrame(() => {
+  useFrame(({ camera, controls }) => {
     const mesh = ref.current;
     if (!mesh) return;
+    const reach = reachOf(controls, camera.position);
     const t = time.current ?? 0;
     mesh.count = Math.min(data.length, Math.max(0, shown ?? data.length));
     for (let i = 0; i < mesh.count; i++) {
@@ -198,7 +213,7 @@ export function Hoppers({
       P.lerpVectors(hop.from, hop.to, e);
       if (hop.lift) P.addScaledVector(hop.lift, Math.sin(Math.PI * e));
       const s = size * (fade ? Math.min(1, Math.sin(Math.PI * k) * 3) : 1);
-      S.setScalar(Math.max(0.0001, s));
+      S.setScalar(Math.max(0.0001, s * clearance(mesh, P, camera.position, reach)));
       Q.identity();
       M.compose(P, Q, S);
       mesh.setMatrixAt(i, M);

@@ -19,6 +19,7 @@ import {
 } from 'three';
 import { Headlight, type InsideSceneProps, type Shot, bumpySphere, rbcGeometry, rng, scaled, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
 import { Cells, type CellSpec, CurveMovers, Hoppers, type Hop, Tubes, curve, faceOut, fibonacciSphere, makePick } from '../micro';
+import { tagKey } from '../../labels/scan';
 
 /**
  * Hormon salgısı (temsili). Solda hormon üreten bez hücreleri ve içlerindeki salgı granülleri; ortada
@@ -128,7 +129,7 @@ function inWedge(n: Vector3): boolean {
 
 /** Saydam bir kabuğa tıklanınca, ışının hemen arkasında seçilebilir bir iç yapı varsa onu seçer. */
 function pickThrough(onSelect: (key: string | null) => void, key: string, inner: ReadonlyArray<readonly [BufferGeometry, string]>, depth = 1.2) {
-  return (e: ThreeEvent<MouseEvent>) => {
+  return tagKey((e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 8) return;
     e.stopPropagation();
     for (const x of e.intersections) {
@@ -141,7 +142,7 @@ function pickThrough(onSelect: (key: string | null) => void, key: string, inner:
       }
     }
     onSelect(key);
-  };
+  }, key);
 }
 
 /** Hareket eden ya da aşamaya göre gizlenip açılan örnekli ağların ışın testi sınırını tazeler. */
@@ -364,7 +365,7 @@ export default function HormoneScene({ state, onSelect, reducedMotion, params, o
 
       {/* Kılcal damar: alyuvarlar, serbest hormonlar, taşıyıcıya bağlı steroidler */}
       <Tubes curves={CAPS} radius={0.44} material={capMat} onClick={pickCap} segments={120} radial={24} />
-      <CurveMovers curves={CAPS} count={30} geometry={rbcGeo} material={rbcMat} time={time} speed={0.045} size={0.26} flat jitter={0.34} seed={3} onClick={pick('rbc')} />
+      <CurveMovers curves={CAPS} count={30} geometry={rbcGeo} material={rbcMat} time={time} speed={0.045} size={0.26} jitter={0.34} seed={3} onClick={pick('rbc')} />
       <CurveMovers curves={CAPS} count={170} shown={nPep} geometry={pepGeo} material={pepMat} time={time} speed={0.05} size={0.055} jitter={0.52} seed={7} onClick={pick('peptide')} />
       <CurveMovers curves={CAPS} count={60} shown={nFree} geometry={sterGeo} material={sterMat} time={time} speed={0.05} size={0.06} jitter={0.52} seed={11} onClick={pick('steroid')} />
       {/* Aynı tohum/sayı: bağlı steroid, taşıyıcı proteinin tam ortasında akar */}

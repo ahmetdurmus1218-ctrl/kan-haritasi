@@ -8,6 +8,7 @@ import type { StructureHighlight } from './highlight';
 import type { SchematicPart, SchematicShape } from './schematic';
 import { type Surface, applySurface, setCutColor, surfaceFor, useLook } from './surface';
 import { cutColor } from './section';
+import { REGIONS, regionAt } from './regions';
 
 /**
  * Vücut sahnesi: HRA modellerinden gelen yapılar + şematik bezler.
@@ -46,6 +47,8 @@ export interface BodySceneProps {
   focus: Set<string> | null;
   /** Alt parça (damar) odaktaysa o parçaların kimlikleri. */
   focusParts: Set<string> | null;
+  /** Kesitte hiç çizilmeyen parçalar (bölüm iç dünyasında yapının uzaktaki bölümleri). */
+  away?: Set<string> | null;
   skinMode: SkinMode;
   accent: string;
   reducedMotion: boolean;
@@ -218,6 +221,8 @@ const shapeGeometry = (s: SchematicShape) => {
 
 interface PartViewProps {
   part: AnyPart;
+  /** Dışarı çekilen organın kayması. */
+  shift?: [number, number, number] | null;
   clip: Plane | null;
   visible: boolean;
   color: string;
@@ -236,7 +241,7 @@ interface PartViewProps {
   onHover: BodySceneProps['onHover'];
 }
 
-function PartView({ part, clip, visible, color, surface, detail, cut, targetOpacity, emissiveColor, emissive, pulse, pickable, visuals, onPick, onHover }: PartViewProps) {
+function PartView({ part, shift, clip, visible, color, surface, detail, cut, targetOpacity, emissiveColor, emissive, pulse, pickable, visuals, onPick, onHover }: PartViewProps) {
   const invalidate = useThree((s) => s.invalidate);
   const material = useMemo(() => new MeshPhysicalMaterial({ roughness: 0.46, metalness: 0, envMapIntensity: 1 }), []);
 
@@ -282,7 +287,15 @@ function PartView({ part, clip, visible, color, surface, detail, cut, targetOpac
   }, [material, color, emissiveColor, emissive, pulse, targetOpacity, part.id, visuals, invalidate]);
 
   const info: PickInfo = { structure: part.structure, label: part.label, partId: part.id, element: 'element' in part ? part.element : null };
+  // Etiketler (LabelAnchors) parçayı bu anahtarla tanır; vücut parçaları yerinden oynamaz. Tek ağ hâlindeki
+  // organda (mide…) anahtar, noktanın bulunduğu bölgeyi de taşır.
+  const { structure: sid, box } = part;
+  const kh = useMemo(() => {
+    if (part.label || !REGIONS[sid]) return `part:${sid}|${part.label ?? ''}`;
+    return (_i: number | undefined, p: Vector3) => `part:${sid}|${regionAt(sid, box, shift ? p.clone().sub(new Vector3(...shift)) : p) ?? ''}`;
+  }, [part.label, sid, box, shift]);
   const common = {
+    userData: { kh, still: true },
     material,
     visible,
     raycast: pickable && visible ? Mesh.prototype.raycast : noRaycast,
@@ -410,7 +423,7 @@ function mutedColor(hex: string, theme: 'light' | 'dark'): string {
 }
 
 export function BodyScene(props: BodySceneProps) {
-  const { parts, schematic, visible, isVisible, highlights, focus, focusParts, skinMode, accent, reducedMotion, onPick, onHover, hidden, isolate, innerView, clip, theme, partLevel, muted, detach, section } = props;
+  const { parts, schematic, visible, isVisible, highlights, focus, focusParts, away, skinMode, accent, reducedMotion, onPick, onHover, hidden, isolate, innerView, clip, theme, partLevel, muted, detach, section } = props;
   const visuals = useRef(new Map<string, Visual>());
   const skinRef = useRef<ShaderMaterial | null>(null);
   const [hovered, setHovered] = useState<{ partId: string; structure: string; whole: boolean } | null>(null);
@@ -439,7 +452,7 @@ export function BodyScene(props: BodySceneProps) {
         // Kesitte organ tek başına (bağlam organları kesit görüntüsünü kaplamasın)
         const ctx = inFocus || section ? 0 : contextOpacity(focus, p.structure);
         const outOfFocus = ctx > 0 ? (inner ? 0 : Math.min(base, ctx)) : isolate || inner || enclosed(focus, p.structure) ? 0 : DIM;
-        const focused = !inFocus ? outOfFocus : focusParts && !partFocused && !section ? Math.min(base, 0.18) : innerDim;
+        const focused = !inFocus ? outOfFocus : away?.has(p.id) ? 0 : focusParts && !partFocused && !section ? Math.min(base, 0.18) : innerDim;
         const isHovered = !!hovered && (hovered.whole ? hovered.structure === p.structure : hovered.partId === p.id);
         // Soluk yapı üzerine gelinince biraz belirginleşir (tıklanabileceği anlaşılsın)
         const targetOpacity = isMuted ? Math.min(focused, isHovered ? 0.55 : focus ? 0.4 : theme === 'light' ? 0.2 : 0.13) : focused;
@@ -454,6 +467,7 @@ export function BodyScene(props: BodySceneProps) {
           <PartView
             key={p.id}
             part={p}
+            shift={detach && detach.structure === p.structure ? detach.offset : null}
             clip={clip}
             visible={shown}
             color={isMuted && !isHovered ? mutedColor(baseColor, theme) : baseColor}
@@ -462,8 +476,8 @@ export function BodyScene(props: BodySceneProps) {
             detail={real && quality === 'high'}
             targetOpacity={targetOpacity}
             emissiveColor={emissiveColor}
-            emissive={h ? (isHovered ? 1.25 : 0.45 + 0.22 * h.score) : isHovered ? 0.28 : 0.35}
-            pulse={h && inFocus ? h.score : 0}
+            emissive={h && section ? (focusParts?.has(p.id) ? 0.3 : 0.06) : h ? (isHovered ? 1.25 : 0.45 + 0.22 * h.score) : isHovered ? 0.28 : 0.35}
+            pulse={h && inFocus && !section ? h.score : 0}
             pickable={inFocus && visible && targetOpacity > 0.1}
             visuals={visuals}
             onPick={onPick}

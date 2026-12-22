@@ -41,6 +41,7 @@ import {
   TorusGeometry,
   TubeGeometry,
   Vector3,
+  MathUtils,
 } from 'three';
 import type { InteriorMode, SceneFocus, SceneSpec } from '@kh/analysis';
 import { Headlight, bumpySphere, rbcGeometry, rng, useAtmosphere, useDisposable } from './kit';
@@ -51,6 +52,8 @@ export interface WorldView {
   height: number;
   right: number;
   bottom: number;
+  /** Üst çubuk ve ölçek rayı. */
+  top?: number;
 }
 
 /**
@@ -74,6 +77,9 @@ export interface InteriorWorldProps {
   /** Duvar katmanları (lümenden dışa / yüzeyden derine). */
   layers?: Array<{ id: string; name: string }>;
   highlightLayer?: number;
+  glowLayer?: string;
+  /** Katmanlı dokunun (unit: layers) katman adları; verilmezse duvar katmanları. */
+  unitLayers?: string[];
   /** Akış yolu istasyon sayısı (kalp, kulak, göz, hava). */
   stations?: number;
   playing: boolean;
@@ -135,7 +141,7 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 export function fitPose(center: Vector3, radius: number, dir: Vector3, view: WorldView, fov: number = WORLD_FOV.object, margin = 1.08): Pose {
   const aspect = view.width / Math.max(1, view.height);
   const vt = Math.tan((fov * Math.PI) / 360);
-  const fh = clamp((view.height - view.bottom) / Math.max(1, view.height), 0.4, 1);
+  const fh = clamp((view.height - view.bottom - (view.top ?? 0)) / Math.max(1, view.height), 0.4, 1);
   const fw = clamp((view.width - view.right) / Math.max(1, view.width), 0.4, 1);
   const t = Math.min(vt * fh, vt * aspect * fw);
   const dist = (radius / Math.sin(Math.atan(t))) * margin;
@@ -144,7 +150,7 @@ export function fitPose(center: Vector3, radius: number, dir: Vector3, view: Wor
   return {
     eye: center.clone().addScaledVector(dir.clone().normalize(), dist),
     target: center.clone(),
-    offset: [(visibleW * view.right) / Math.max(1, view.width) / 2, (visibleH * view.bottom) / Math.max(1, view.height) / 2],
+    offset: [(visibleW * view.right) / Math.max(1, view.width) / 2, (visibleH * (view.bottom - (view.top ?? 0))) / Math.max(1, view.height) / 2],
   };
 }
 
@@ -207,7 +213,7 @@ function useFitted(center: Vector3, radius: number, dir: Vector3, key: string) {
   const pose = leavingPose(base, leaving);
   const d = base.eye.clone().sub(base.target);
   const entryPose: Pose = { eye: base.target.clone().addScaledVector(d, entry === 'outside' ? 3.2 : 0.3), target: base.target, offset: base.offset };
-  useWorldCamera(pose, `${key}|${orbit.toFixed(2)}|${leaving ?? ''}|${view.width}x${view.height}|${view.right},${view.bottom}`, entryPose, WORLD_FOV.object);
+  useWorldCamera(pose, `${key}|${orbit.toFixed(2)}|${leaving ?? ''}|${view.width}x${view.height}|${view.right},${view.bottom},${view.top ?? 0}`, entryPose, WORLD_FOV.object);
   const subjectKey = `${center.toArray().map((x) => x.toFixed(2)).join()}|${radius.toFixed(2)}`;
   useEffect(() => {
     onSubject?.({ center: center.toArray() as [number, number, number], radius });
@@ -377,7 +383,7 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
 
   const color = useMemo(() => new Color(), []);
   const lastTime = useRef(0);
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const t = time.current;
     const elapsed = Math.min(0.05, Math.max(0, t - lastTime.current));
     lastTime.current = t;
@@ -432,7 +438,9 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
         TMP.position.copy(V);
         TMP.rotation.set(t * 0.3 + k, k, t * 0.2);
         const digest = sp.content === 'chyme' ? 1 - mode.digestion * 0.55 * p.s : 1;
-        const sc = p.size * digest * (absorbingHere ? Math.max(0.3, 1.1 - p.rho * 0.7) : 1);
+        // Kameranın burnunun dibine gelen tanecik küçülerek kaybolur; yoksa tek bir hücre bütün ekranı kapatır
+        const clear = MathUtils.smoothstep(V.distanceTo(camera.position), sp.radius * 0.22 + p.size, sp.radius * 0.6 + p.size * 2);
+        const sc = p.size * digest * clear * (absorbingHere ? Math.max(0.3, 1.1 - p.rho * 0.7) : 1);
         if (colon) TMP.scale.set(sc * 0.72, sc * 0.56, sc * 1.28);
         else TMP.scale.setScalar(sc);
         TMP.updateMatrix();
@@ -477,11 +485,30 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
   const near = focus === 'absorb' || focus === 'secrete' || focus === 'exchange';
   const overview = focus === 'overview' || focus === 'flow';
   const s0 = Math.min(0.62, 0.05 + progress * 0.5 + (focus === 'motion' ? -0.02 : 0));
+  // Bakış noktası tüpün kıvrımının ardında kalmasın: gözden bakınca duvara çarpmadan görülen en uzak yer
+  const seen = (from: number, far: number) => {
+    const eye = pointAt(from, Math.PI * 0.5, R * 0.1, new Vector3());
+    const ray = new Vector3();
+    let best = 0.08;
+    for (let a = 0.1; a <= far + 1e-6; a += 0.02) {
+      const to = pointAt(Math.min(0.97, from + a), 0, 0, new Vector3());
+      let open = true;
+      for (let k = 1; k < 8 && open; k++) {
+        ray.lerpVectors(eye, to, k / 8);
+        let gap = Infinity;
+        for (let i = Math.floor(from * TUBULAR); i <= Math.ceil(Math.min(0.97, from + a) * TUBULAR); i++) gap = Math.min(gap, ray.distanceTo(centers[i]!));
+        open = gap < R * 0.6;
+      }
+      if (!open) break;
+      best = a;
+    }
+    return best;
+  };
   const pose: Pose = near
     ? { eye: pointAt(s0, Math.PI * 0.5, R * 0.55, new Vector3()), target: pointAt(s0 + 0.06, Math.PI * 0.5, R * 0.9, new Vector3()) }
     : overview
-      ? { eye: pointAt(Math.max(0.02, s0 - 0.04), Math.PI * 0.5, R * 0.25, new Vector3()), target: pointAt(Math.min(0.97, s0 + 0.4), 0, 0, new Vector3()) }
-      : { eye: pointAt(s0, Math.PI * 0.5, R * 0.1, new Vector3()), target: pointAt(s0 + (focus === 'contents' ? 0.12 : 0.26), 0, 0, new Vector3()) };
+      ? { eye: pointAt(Math.max(0.02, s0 - 0.04), Math.PI * 0.5, R * 0.25, new Vector3()), target: pointAt(Math.min(0.97, s0 + seen(Math.max(0.02, s0 - 0.04), 0.4)), 0, 0, new Vector3()) }
+      : { eye: pointAt(s0, Math.PI * 0.5, R * 0.1, new Vector3()), target: pointAt(s0 + seen(s0, focus === 'contents' ? 0.12 : 0.26), 0, 0, new Vector3()) };
   // Duvara yaklaşma (derine geçiş) ve tüpün ağzından dışarı çıkış (yukarı geçiş)
   const toWall: Pose = { eye: pointAt(s0 + 0.02, Math.PI * 0.5, R * 0.86, new Vector3()), target: pointAt(s0 + 0.035, Math.PI * 0.5, R * 1.1, new Vector3()) };
   const mouth = centers[0]!.clone();
@@ -493,9 +520,9 @@ function LumenView({ sp, focus, mode, time, progress }: { sp: LumenSpec; focus: 
 
   return (
     <group>
-      <mesh geometry={wall} material={wallMat} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = sp.lining; }} />
-      {liningN > 0 && <instancedMesh ref={lRef} args={[lGeo, lMat, liningN]} frustumCulled={false} />}
-      {n > 0 && <instancedMesh ref={pRef} args={[pGeo, pMat, particles.length]} frustumCulled={false} />}
+      <mesh userData={{ kh: sp.content === 'blood' ? 'wall:vessel' : `wall:${sp.lining}` }} geometry={wall} material={wallMat} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = sp.lining; }} />
+      {liningN > 0 && <instancedMesh userData={{ kh: `lining:${sp.lining}` }} ref={lRef} args={[lGeo, lMat, liningN]} frustumCulled={false} />}
+      {n > 0 && <instancedMesh userData={{ kh: `content:${sp.content}` }} ref={pRef} args={[pGeo, pMat, particles.length]} frustumCulled={false} />}
       <instancedMesh ref={eRef} args={[eGeo, eMat, extraN]} frustumCulled={false} />
     </group>
   );
@@ -507,7 +534,7 @@ const LAYER_COLORS = ['#20151a', '#f1ece0', '#e6a0a0', '#d98b8b', '#e4c0a8', '#b
 
 const WALL_AT = new Vector3(0, -0.3, -3.2);
 
-function WallSection({ layers, highlight, time }: { layers: Array<{ id: string; name: string }>; highlight?: number; time: { current: number } }) {
+function WallSection({ layers, highlight, glow, time }: { layers: Array<{ id: string; name: string }>; highlight?: number; /** Etiketine dokunulan katman. */ glow?: string; time: { current: number } }) {
   const shown = layers.filter((l, i) => !(i === 0 && /lümen|boşluk/i.test(l.name)));
   const offset = layers.length - shown.length;
   const { geos, radii } = useMemo(() => {
@@ -540,8 +567,8 @@ function WallSection({ layers, highlight, time }: { layers: Array<{ id: string; 
   return (
     <group ref={group} rotation={[0, -0.5, 0]} position={[0, -0.3, -3.2]}>
       {geos.map((g, i) => (
-        <mesh key={i} geometry={g} position={[0, 0, -0.8]} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = 'wall'; }}>
-          <meshStandardMaterial color={LAYER_COLORS[(i + 1) % LAYER_COLORS.length]} roughness={0.6} emissive={highlight === i + offset ? '#ffd27a' : '#000000'} emissiveIntensity={highlight === i + offset ? 0.55 : 0} side={DoubleSide} />
+        <mesh key={i} userData={{ kh: `layer:${shown[i]!.name}` }} geometry={g} position={[0, 0, -0.8]} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = 'wall'; }}>
+          <meshStandardMaterial color={LAYER_COLORS[(i + 1) % LAYER_COLORS.length]} roughness={0.6} emissive={highlight === i + offset || glow === shown[i]!.name ? '#ffd27a' : '#000000'} emissiveIntensity={glow === shown[i]!.name ? 0.7 : highlight === i + offset ? 0.55 : 0} side={DoubleSide} />
         </mesh>
       ))}
     </group>
@@ -628,20 +655,20 @@ function ChambersView({ focus, time }: { focus: SceneFocus; time: { current: num
       {[CH.ra, CH.rv, CH.la, CH.lv].map((p, i) => {
         const lit = chamberOf[active] === i;
         return (
-          <mesh key={i} ref={(m) => void (m && (chambers.current[i] = m))} geometry={blob} position={p}>
+          <mesh key={i} userData={{ kh: `chamber:${i}` }} ref={(m) => void (m && (chambers.current[i] = m))} geometry={blob} position={p}>
             <meshStandardMaterial color={i < 2 ? '#7a3a52' : '#a8343c'} transparent opacity={lit ? 0.55 : 0.28} emissive={lit ? '#ffcf70' : '#000000'} emissiveIntensity={lit ? 0.35 : 0} side={DoubleSide} depthWrite={false} />
           </mesh>
         );
       })}
       {valveAt.map((pi, i) =>
         pi >= 0 ? (
-          <mesh key={i} geometry={valveGeo} position={HEART_PATH[pi]!} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh key={i} userData={{ kh: `valve:${i}` }} geometry={valveGeo} position={HEART_PATH[pi]!} rotation={[Math.PI / 2, 0, 0]}>
             <meshStandardMaterial color={active === i ? '#ffd27a' : '#f0d9c8'} emissive={active === i ? '#ffd27a' : '#000000'} emissiveIntensity={active === i ? 0.6 : 0} />
           </mesh>
         ) : null,
       )}
       <mesh geometry={vessel} material={vMat} />
-      <instancedMesh ref={pRef} args={[pGeo, pMat, n]} frustumCulled={false} />
+      <instancedMesh userData={{ kh: 'flow:blood' }} ref={pRef} args={[pGeo, pMat, n]} frustumCulled={false} />
     </group>
   );
 }
@@ -674,13 +701,13 @@ function unitGeometry(unit: string): BufferGeometry {
   }
 }
 
-function unitLayout(unit: string): Array<{ p: Vector3; s: number }> {
+function unitLayout(unit: string, layers = 5): Array<{ p: Vector3; s: number }> {
   const r = rng(unit.length * 13 + 5);
   const out: Array<{ p: Vector3; s: number }> = [];
   if (unit === 'lobule') {
     for (let q = -2; q <= 2; q++) for (let k = -2; k <= 2; k++) out.push({ p: new Vector3((q + (k % 2 ? 0.5 : 0)) * 0.9, 0, k * 0.78), s: 1 });
   } else if (unit === 'layers') {
-    for (let i = 0; i < 5; i++) out.push({ p: new Vector3(0, 0.9 - i * 0.45, 0), s: 1 });
+    for (let i = 0; i < layers; i++) out.push({ p: new Vector3(0, 0.9 - (i * 1.8) / Math.max(1, layers - 1), 0), s: 1 });
   } else if (unit === 'fibers' || unit === 'fascicles') {
     const groups = unit === 'fascicles' ? 5 : 1;
     for (let g = 0; g < groups; g++) {
@@ -697,9 +724,9 @@ function unitLayout(unit: string): Array<{ p: Vector3; s: number }> {
   return out;
 }
 
-function ParenchymaView({ unit, color, focus, time }: { unit: string; color: string; focus: SceneFocus; time: { current: number } }) {
+function ParenchymaView({ unit, names, color, focus, time }: { unit: string; /** Katmanlı dokuda üstten alta katman adları. */ names: string[]; color: string; focus: SceneFocus; time: { current: number } }) {
   const geo = useDisposable(() => unitGeometry(unit), [unit]);
-  const layout = useMemo(() => unitLayout(unit), [unit]);
+  const layout = useMemo(() => unitLayout(unit, names.length || undefined), [unit, names.length]);
   // Renk örnek başına (instanceColor) verilir; malzeme beyaz kalır ki renkler çarpılıp kararmasın.
   const mat = useDisposable(() => new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, transparent: unit === 'follicle' || unit === 'layers', opacity: unit === 'layers' ? 0.75 : unit === 'follicle' ? 0.6 : 1 }), [unit]);
   const uRef = useRef<InstancedMesh>(null);
@@ -760,13 +787,15 @@ function ParenchymaView({ unit, color, focus, time }: { unit: string; color: str
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   });
-  const close = focus === 'units' || focus === 'secrete';
+  // Katmanlar yandan görünsün: kamera alçakta ve hiçbir odakta tek diske yaklaşmaz
+  const slab = unit === 'layers';
+  const close = !slab && (focus === 'units' || focus === 'secrete');
   // Genel bakışta bütün parankim, birim/salgı odağında yakın plan; ikisi de görünür alana sığar.
-  useFitted(new Vector3(0, 0, 0), close ? 1.25 : unit === 'layers' || unit === 'fibers' || unit === 'fascicles' ? 2.5 : 2.35, new Vector3(close ? 0.4 : 0.15, close ? 0.65 : 0.55, 1), `p${focus}`);
+  useFitted(new Vector3(0, 0, 0), close ? 1.25 : unit === 'layers' || unit === 'fibers' || unit === 'fascicles' ? 2.5 : 2.35, new Vector3(close ? 0.4 : 0.15, close ? 0.65 : slab ? 0.3 : 0.55, 1), `p${focus}`);
   return (
     <group>
-      <instancedMesh ref={uRef} args={[geo, mat, layout.length]} />
-      <instancedMesh ref={fRef} args={[fGeo, fMat, n]} frustumCulled={false} />
+      <instancedMesh userData={{ kh: names.length ? (i: number | undefined) => `layer:${names[i ?? 0] ?? ''}` : `unit:${unit}` }} ref={uRef} args={[geo, mat, layout.length]} />
+      <instancedMesh userData={{ kh: signal ? 'flow:signal' : 'flow:blood' }} ref={fRef} args={[fGeo, fMat, n]} frustumCulled={false} />
     </group>
   );
 }
@@ -867,7 +896,7 @@ function PathwayView({ signal, color, focus, stations, time }: { signal: 'sound'
   return (
     <group>
       {geos.map((g, i) => (
-        <mesh key={i} geometry={g} position={[xs[i]!, 0, 0]}>
+        <mesh key={i} userData={{ kh: `station:${signal}:${i}` }} geometry={g} position={[xs[i]!, 0, 0]}>
           <meshStandardMaterial color={i >= transduce ? '#c9b8ef' : color} roughness={0.5} transparent opacity={shapes[i] === 'big' || shapes[i] === 'sphere' ? 0.35 : 0.92} emissive={active === i ? '#ffd27a' : '#000000'} emissiveIntensity={active === i ? 0.55 : 0} side={DoubleSide} />
         </mesh>
       ))}
@@ -918,13 +947,13 @@ function PancreaticUnit({ stage, time }: { stage: string; time: { current: numbe
     dots.instanceMatrix.needsUpdate = true;
   });
   return <group>
-    <instancedMesh ref={tissue} args={[undefined, undefined, 48]}>
+    <instancedMesh userData={{ kh: endocrine ? 'pancreas:islet' : 'pancreas:acinus' }} ref={tissue} args={[undefined, undefined, 48]}>
       <sphereGeometry args={[1, 16, 12]} /><meshStandardMaterial color={endocrine ? '#9cd5d3' : '#ea9b77'} roughness={0.42} />
     </instancedMesh>
     {!endocrine && [-1.1,-0.3,0.5].map(x => <mesh key={x} position={[x,0,0.24]}>
       <cylinderGeometry args={[0.047,0.047,1.06,12]} /><meshStandardMaterial color="#f5c383" />
     </mesh>)}
-    <mesh onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = endocrine ? 'islet' : 'duct'; }}>
+    <mesh userData={{ kh: endocrine ? 'pancreas:capillary' : 'pancreas:duct' }} onAfterRender={(renderer) => { renderer.domElement.dataset.khDraw = endocrine ? 'islet' : 'duct'; }}>
       <tubeGeometry args={[path,64,0.092,12,false]} />
       <meshStandardMaterial transparent opacity={0.52} depthWrite={false} color={endocrine ? '#d34961' : '#f5c383'} />
     </mesh>
@@ -943,13 +972,14 @@ function MicroView({kind,time}:{kind:Micro;time:{current:number}}){
     const first=model.group.children[0] as Mesh;
     first.onAfterRender=()=>{gl.domElement.dataset.micro=kind};
   });
+  model.group.userData.kh=`micro:${kind}`;
   return <primitive object={model.group}/>;
 }
-function Scene({ micro, pancreaticStage, spec, focus, progress, wall, mode, layers, highlightLayer, stations, playing, reducedMotion }: InteriorWorldProps) {
+function Scene({ micro, pancreaticStage, spec, focus, progress, wall, mode, layers, highlightLayer, glowLayer, unitLayers, stations, playing, reducedMotion }: InteriorWorldProps) {
   const time = useClock(playing && !(micro && reducedMotion), reducedMotion);
   if(micro)return <MicroView kind={micro} time={time}/>;
   const m = mode ?? DEFAULT_MODE;
-  if (wall && layers?.length) return <WallSection layers={layers} highlight={highlightLayer} time={time} />;
+  if (wall && layers?.length) return <WallSection layers={layers} highlight={highlightLayer} glow={glowLayer} time={time} />;
   if (pancreaticStage && spec.kind === 'parenchyma') return <PancreaticUnit stage={pancreaticStage} time={time} />;
   switch (spec.kind) {
     case 'lumen':
@@ -960,8 +990,10 @@ function Scene({ micro, pancreaticStage, spec, focus, progress, wall, mode, laye
     }
     case 'chambers':
       return <ChambersView focus={focus} time={time} />;
-    case 'parenchyma':
-      return <ParenchymaView unit={spec.unit} color={spec.color} focus={focus} time={time} />;
+    case 'parenchyma': {
+      const names = spec.unit === 'layers' ? (unitLayers?.length ? unitLayers : (layers ?? []).map((l) => l.name)) : [];
+      return <ParenchymaView unit={spec.unit} names={names} color={spec.color} focus={focus} time={time} />;
+    }
     case 'pathway':
       return <PathwayView signal={spec.signal} color={spec.color} focus={focus} stations={stations ?? STATION_SHAPES[spec.signal].length} time={time} />;
   }

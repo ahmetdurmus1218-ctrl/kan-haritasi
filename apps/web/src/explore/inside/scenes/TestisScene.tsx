@@ -406,7 +406,7 @@ export default function TestisScene({ state, onSelect, reducedMotion, params }: 
         }}
       />
       <Tubes curves={ALL_CAPS} radius={0.07} material={capMat} onClick={pick('capillary')} segments={90} radial={8} />
-      <CurveMovers curves={CAPS} count={45} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.1} flat jitter={0.04} seed={3} onClick={pick('capillary')} />
+      <CurveMovers curves={CAPS} count={45} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.1} jitter={0.04} seed={3} onClick={pick('capillary')} />
       <CurveMovers curves={CAPS} count={150} shown={nLh} geometry={molGeo} material={lhMat} time={time} speed={0.05} size={0.04} jitter={0.06} seed={5} onClick={pick('lh')} />
       <CurveMovers curves={CAPS} count={130} shown={nFsh} geometry={molGeo} material={fshMat} time={time} speed={0.05} size={0.04} jitter={0.06} seed={7} onClick={pick('fsh')} />
       <CurveMovers curves={CAPS} count={150} shown={nTesto} geometry={sterGeo} material={testoMat} time={time} speed={0.05} size={0.04} jitter={0.06} seed={9} onClick={pick('testosterone')} />

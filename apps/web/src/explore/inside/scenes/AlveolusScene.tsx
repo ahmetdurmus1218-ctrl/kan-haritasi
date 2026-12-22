@@ -137,7 +137,6 @@ export default function AlveolusScene({ state, onSelect, reducedMotion, params }
           time={time}
           speed={0.09}
           size={0.07 * (params.rbcSize ?? 1)}
-          flat
           onClick={pick('rbc')}
           color={(u, _i, out) => (stage >= 2 ? out.copy(deoxy).lerp(oxy, Math.min(1, u * 1.6)) : out.copy(deoxy).lerp(oxy, 0.35))}
         />

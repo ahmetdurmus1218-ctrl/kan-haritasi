@@ -124,7 +124,6 @@ export default function IsletScene({ state, onSelect, reducedMotion, params }: I
         time={time}
         speed={0.05}
         size={0.13}
-        flat
         seed={13}
         onClick={pick('rbc')}
         color={(_u, i, out) => (i < 48 * glyc ? out.copy(red).lerp(sugared, 0.7) : out.copy(red))}

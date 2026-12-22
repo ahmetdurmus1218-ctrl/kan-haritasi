@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useContext, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   AdditiveBlending,
@@ -21,7 +21,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { Headlight, type InsideSceneProps, rbcGeometry, rng, scaled, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
+import { SimScrubContext, Headlight, type InsideSceneProps, rbcGeometry, rng, scaled, useAtmosphere, useDisposable, useEased, useSimClock, useStageCamera } from '../kit';
 import { CurveMovers, Hoppers, type Hop, Tubes, curve, makePick } from '../micro';
 
 /**
@@ -456,6 +456,7 @@ export default function HeartMuscleScene({ state, onSelect, reducedMotion, param
   const waveGain = useEased(stage === 1 ? 1.6 : 0.8, 1.5);
   const caBoost = useEased(stage === 2 ? 1.5 : 1, 1.5);
   const clock = useRef({ last: 0, beat: 0 });
+  const scrub = useContext(SimScrubContext);
 
   const frame = useMemo<Frame>(
     () => ({
@@ -487,7 +488,10 @@ export default function HeartMuscleScene({ state, onSelect, reducedMotion, param
     let dt = t - ck.last;
     ck.last = t;
     if (dt < 0 || dt > 0.25) dt = 0;
-    ck.beat += dt * rate.current;
+    // Zaman çubuğu tek bir atımı kare kare gezdirir
+    const held = scrub?.current.beat;
+    if (held !== null && held !== undefined) ck.beat = held;
+    else ck.beat += dt * rate.current;
     const tau = ck.beat % PERIOD;
     const amp = reducedMotion ? 0.05 : 0.1;
 
@@ -693,7 +697,7 @@ export default function HeartMuscleScene({ state, onSelect, reducedMotion, param
       <directionalLight position={[3, 5, 6]} intensity={1.1} />
       <Headlight intensity={2.6} distance={16} />
       <Tubes curves={tissue.caps} radius={0.1} material={capMat} onClick={pick('capillary')} segments={90} radial={10} />
-      <CurveMovers curves={tissue.caps} count={RBC_MAX} shown={nRbc} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.17} flat onClick={pick('rbc')} />
+      <CurveMovers curves={tissue.caps} count={RBC_MAX} shown={nRbc} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.17} onClick={pick('rbc')} />
       <Hoppers hops={tissue.o2} count={70} shown={scaled(40, o2, 70)} geometry={ionGeo} material={o2Mat} time={time} duration={2.4} size={0.03} seed={11} active={stage === 0 || stage === 4} onClick={pick('oxygen')} />
       <instancedMesh ref={nucRef} args={[nucGeo, nucMat, tissue.nuclei.length]} onClick={pick('nucleus')} frustumCulled={false} />
       <instancedMesh ref={mitoRef} args={[mitoGeo, mitoMat, tissue.mito.length]} onClick={pick('mitochondrion')} frustumCulled={false} />

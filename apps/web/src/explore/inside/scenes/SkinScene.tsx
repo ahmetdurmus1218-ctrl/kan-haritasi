@@ -433,8 +433,8 @@ export default function SkinScene({ state, onSelect, reducedMotion, params }: In
       <Tubes curves={geo.loops} radius={0.035} material={capMat} onClick={pick('capillary')} segments={24} radial={8} />
       <Tubes curves={[geo.arteriole, geo.deepA, ...geo.risers]} radius={[0.05, 0.1, 0.05, 0.05, 0.05]} material={capMat} onClick={pick('capillary')} segments={64} radial={8} />
       <Tubes curves={[geo.venule, geo.deepV]} radius={[0.06, 0.12]} material={veinMat} onClick={pick('capillary')} segments={64} radial={8} />
-      <CurveMovers curves={geo.loops} count={60} shown={stage === 4 ? 60 : 30} geometry={rbcGeo} material={rbcMat} time={time} speed={0.12} size={0.05} flat onClick={pick('capillary')} />
-      <CurveMovers curves={[geo.deepA, geo.deepV]} count={24} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.11} flat seed={4} onClick={pick('capillary')} />
+      <CurveMovers curves={geo.loops} count={60} shown={stage === 4 ? 60 : 30} geometry={rbcGeo} material={rbcMat} time={time} speed={0.12} size={0.05} onClick={pick('capillary')} />
+      <CurveMovers curves={[geo.deepA, geo.deepV]} count={24} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.11} seed={4} onClick={pick('capillary')} />
       <Tubes curves={[geo.follicle]} radius={0.17} material={sheathMat} onClick={pick('hair')} segments={48} radial={14} />
       <Tubes curves={[geo.shaft]} radius={0.055} material={shaftMat} onClick={pick('hair')} segments={64} radial={8} />
       <Tubes curves={[geo.pili]} radius={0.035} material={piliMat} onClick={pick('hair')} segments={16} radial={6} />

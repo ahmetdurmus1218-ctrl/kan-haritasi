@@ -46,15 +46,22 @@ export function themedColor(hex: string, theme: 'light' | 'dark', amount = 0.8):
   return theme === 'light' ? c.lerp(LIGHT_FIELD, amount) : c;
 }
 
+/** Dikey ekranda çekimlerin geri çekilme katı (sis de aynı oranda uzağa alınır). */
+const PORTRAIT_BACK = 1.35;
+const usePortrait = () => useThree((s) => s.size.width / Math.max(1, s.size.height) < 0.8);
+
 /** Sahne ortamı: arka plan, sis ve ortam ışığı yoğunluğu; sahneden çıkınca geri alınır. */
-export function useAtmosphere(background: string, fog: [string, number, number] | null, envIntensity = 0.35) {
+export function useAtmosphere(background: string, fog: [string, number, number] | null, envIntensity = 0.35, fogScale?: number) {
+  const portrait = usePortrait();
+  // Kamera dikey ekranda geri çekildiği kadar sis de uzaklaşır; yoksa nesne sise gömülür
+  const far = fogScale ?? (portrait ? PORTRAIT_BACK : 1);
   const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
   const theme = useContext(SceneThemeContext);
   useEffect(() => {
     const prev = { bg: scene.background, fog: scene.fog, env: scene.environmentIntensity };
     scene.background = themedColor(background, theme);
-    scene.fog = fog ? new Fog(themedColor(fog[0], theme), fog[1] * (theme === 'light' ? 1.4 : 1), fog[2] * (theme === 'light' ? 1.4 : 1)) : null;
+    scene.fog = fog ? new Fog(themedColor(fog[0], theme), fog[1] * far * (theme === 'light' ? 1.4 : 1), fog[2] * far * (theme === 'light' ? 1.4 : 1)) : null;
     scene.environmentIntensity = theme === 'light' ? envIntensity * 1.6 : envIntensity;
     invalidate();
     return () => {
@@ -62,7 +69,7 @@ export function useAtmosphere(background: string, fog: [string, number, number] 
       scene.fog = prev.fog;
       scene.environmentIntensity = prev.env;
     };
-  }, [scene, background, fog?.[0], fog?.[1], fog?.[2], envIntensity, invalidate, theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scene, background, fog?.[0], fog?.[1], fog?.[2], far, envIntensity, invalidate, theme]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export interface Shot {
@@ -70,23 +77,44 @@ export interface Shot {
   target: [number, number, number];
 }
 
+/** Bu aşamanın iç dünyada kaçıncı kez gösterildiği (0: ilk). */
+export const StageDepthContext = createContext(0);
+
 /** Sahneye girerken kamerayı hemen yerleştirir, sonra aşama çekimine yumuşakça gider. */
-export function useStageCamera(shot: Shot, limits: { min: number; max: number }, entry?: Shot) {
+export function useStageCamera(shot: Shot, limits: { min: number; max: number; /** Sahne dikey ekrana kendi uyar. */ fitted?: boolean }, entry?: Shot) {
   const controls = useThree((s) => s.controls) as unknown as CameraControlsImpl | null;
   const placed = useRef(false);
+  // Çekimler geniş ekrana göre yazıldı: dikey ekranda aynı yön korunup geri çekilir, nesne yanlardan taşmaz
+  const portrait = usePortrait() && !limits.fitted;
+  // Aynı aşamayı paylaşan ardışık basamaklarda (ör. Nefron → Henle kulpu) kamera her seferinde biraz yaklaşır
+  const depth = useContext(StageDepthContext);
+  const near = limits.fitted ? 1 : Math.pow(0.8, Math.min(3, depth));
   useEffect(() => {
     if (!controls) return;
+    const back = portrait ? PORTRAIT_BACK : 1;
+    const eye = (s: Shot) => s.position.map((v, i) => s.target[i]! + (v - s.target[i]!) * back * (s === shot ? near : 1)) as Shot['position'];
     controls.minDistance = limits.min;
-    controls.maxDistance = limits.max;
+    controls.maxDistance = limits.max * back;
     if (!placed.current) {
       placed.current = true;
       const e = entry ?? shot;
       void controls.setFocalOffset(0, 0, 0, false);
-      void controls.setLookAt(...e.position, ...e.target, false);
+      void controls.setLookAt(...eye(e), ...e.target, false);
     }
-    void controls.setLookAt(...shot.position, ...shot.target, true);
-  }, [controls, shot.position.join(), shot.target.join(), limits.min, limits.max]); // eslint-disable-line react-hooks/exhaustive-deps
+    void controls.setLookAt(...eye(shot), ...shot.target, true);
+  }, [controls, portrait, near, shot.position.join(), shot.target.join(), limits.min, limits.max]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+
+/**
+ * Zaman çubuğu: kullanıcı süreci elle kaydırırken sahnenin saatini buradan alır (yoksa saat kendi akar).
+ *   time  sahne saati (saniye); beat  kalp atımının evresi (0–1, tam sayı kısmı: kaçıncı atım)
+ */
+export interface SimScrub {
+  time: number | null;
+  beat: number | null;
+  redraw: () => void;
+}
+export const SimScrubContext = createContext<{ current: SimScrub } | null>(null);
 
 /** Yalnızca oynatılırken ve hıza göre ilerleyen simülasyon saati. */
 export function useSimClock(state: InsideState, reducedMotion: boolean) {
@@ -94,7 +122,22 @@ export function useSimClock(state: InsideState, reducedMotion: boolean) {
   const invalidate = useThree((s) => s.invalidate);
   const live = useRef({ playing: state.playing, speed: state.speed });
   live.current = { playing: state.playing, speed: state.speed };
+  const scrub = useContext(SimScrubContext);
+  useEffect(() => {
+    if (!scrub) return;
+    const s = scrub.current;
+    s.redraw = invalidate;
+    return () => {
+      s.redraw = () => undefined;
+    };
+  }, [scrub, invalidate]);
   useFrame((_, dt) => {
+    const at = scrub?.current.time;
+    if (at !== null && at !== undefined) {
+      if (time.current !== at) invalidate();
+      time.current = at;
+      return;
+    }
     if (!live.current.playing) return;
     time.current += Math.min(dt, 0.05) * live.current.speed * (reducedMotion ? 0.35 : 1);
     invalidate();

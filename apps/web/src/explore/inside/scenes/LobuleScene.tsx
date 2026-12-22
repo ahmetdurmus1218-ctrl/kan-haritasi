@@ -132,7 +132,7 @@ export default function LobuleScene({ state, onSelect, reducedMotion, params }: 
       <Tubes curves={pv} radius={0.16} material={pvMat} onClick={pick('portal')} />
       <Tubes curves={ha} radius={0.07} material={haMat} onClick={pick('portal')} />
       <Tubes curves={bd} radius={0.07} material={bdMat} onClick={pick('bile')} />
-      <CurveMovers curves={geo.sinusoids} count={reducedMotion ? 110 : 220} geometry={rbcGeo} material={rbcMat} time={time} speed={0.07} size={0.11} flat jitter={0.05} onClick={pick('rbc')} />
+      <CurveMovers curves={geo.sinusoids} count={reducedMotion ? 110 : 220} geometry={rbcGeo} material={rbcMat} time={time} speed={0.07} size={0.11} jitter={0.05} onClick={pick('rbc')} />
       <Cells cells={geo.kupffer} geometry={kupGeo} material={kupMat} onClick={pick('kupffer')} time={time} animate={(i, t) => ({ scale: 1 + 0.08 * Math.sin(t * 2 + i) })} />
       <Hoppers hops={geo.albHops} count={52} shown={scaled(40, params.alb, 52)} geometry={small} material={albMat} time={time} duration={3} size={0.045} active={stage === 2} onClick={pick('albumin')} />
       <Hoppers hops={geo.bile} count={70} geometry={small} material={bileMat} time={time} duration={3.4} size={0.04} seed={7} active={stage === 3} onClick={pick('bile')} />

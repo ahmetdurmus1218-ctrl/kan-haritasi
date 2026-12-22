@@ -514,7 +514,7 @@ export default function BoneScene({ state, onSelect, reducedMotion, params }: In
       <Tubes curves={[PERI_V]} radius={0.13} material={vesselTubeMat} onClick={pick('vessel')} segments={60} radial={12} />
       <Tubes curves={[VOLK_V]} radius={0.09} material={vesselTubeMat} onClick={pick('vessel')} segments={100} radial={10} />
       <Tubes curves={[MARROW_V]} radius={0.16} material={vesselTubeMat} onClick={pick('vessel')} segments={80} radial={12} />
-      <CurveMovers curves={VESSELS} count={60} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.12} flat seed={5} onClick={pick('vessel')} />
+      <CurveMovers curves={VESSELS} count={60} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.12} seed={5} onClick={pick('vessel')} />
       <CurveMovers curves={VESSELS} count={120} shown={nVitD} geometry={small} material={vitdMat} time={time} speed={0.05} size={0.035} jitter={0.06} seed={7} onClick={pick('vitd')} />
       {/* Süngerimsi kemik ve yenilenme birimi */}
       <Tubes curves={bone.struts} radius={[0.24, 0.2, 0.22, 0.26, 0.2, 0.22, 0.2, 0.22]} material={strutMat} onClick={pick('trabecula')} segments={40} radial={12} />

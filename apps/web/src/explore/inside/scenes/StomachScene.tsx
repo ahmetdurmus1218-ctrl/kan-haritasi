@@ -380,7 +380,7 @@ export default function StomachScene({ state, onSelect, reducedMotion, params }:
       <Tubes curves={[geo.artery]} radius={0.16} material={arteryMat} onClick={pick('vessel')} />
       <Tubes curves={[geo.vein]} radius={0.21} material={veinMat} onClick={pick('vessel')} />
       <Tubes curves={geo.caps} radius={0.028} material={arteryMat} onClick={pick('vessel')} segments={48} radial={6} />
-      <CurveMovers curves={[geo.artery, geo.vein]} count={40} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.13} flat onClick={pick('vessel')} />
+      <CurveMovers curves={[geo.artery, geo.vein]} count={40} geometry={rbcGeo} material={rbcMat} time={time} speed={0.05} size={0.13} onClick={pick('vessel')} />
       {/* Mukoza: yüzey, çukurcuklar ve bezler */}
       <Cells cells={geo.surface} geometry={surfGeo} material={mucousMat} onClick={pick('mucous')} />
       <Cells cells={geo.pits} geometry={torusGeo} material={pitMat} onClick={pick('pit')} />

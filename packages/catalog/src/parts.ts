@@ -143,6 +143,7 @@ export const PARTS: readonly PartDef[] = [
     { key: 'larynx', tr: 'Gırtlak kıkırdakları', latin: 'Cartilagines laryngis', match: /arytenoid|cricoid|thyroid cartilage|corniculate/, info: 'Ses tellerini taşıyan kıkırdak iskelet; tiroid kıkırdağı “Adem elması”dır.' },
     { key: 'trachea', tr: 'Nefes borusu (trakea)', latin: 'Trachea', match: /^trachea$|carina/, info: 'Gırtlaktan göğse inen, iç yüzü kirpikli hücrelerle döşeli hava yolu.' },
     { key: 'tracheal-rings', tr: 'Trakea kıkırdak halkaları', latin: 'Cartilagines tracheales', match: /tracheal cartilage/ },
+    { key: 'carina', tr: 'Karina (soluk borusu çatalı)', latin: 'Carina tracheae', info: 'Soluk borusunun sağ ve sol ana bronşa ayrıldığı yer; dokunulunca öksürük başlar. Kaynak modelde bu kısa bölüm eksik olduğundan şematik çizilmiştir.' },
     { key: 'main-bronchi', tr: 'Ana bronşlar', latin: 'Bronchi principales', match: /^bronchus$|main bronchus|intermediate bronchus/ },
     { key: 'lobar-bronchi', tr: 'Lob bronşları', latin: 'Bronchi lobares', match: /lobar bronchus/ },
     { key: 'bronchial-cartilage', tr: 'Bronş kıkırdakları', latin: 'Cartilagines bronchiales', match: /cartilage of the/ },

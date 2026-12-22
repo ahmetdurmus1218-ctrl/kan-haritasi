@@ -102,7 +102,6 @@ export default function MarrowScene({ state, onSelect, reducedMotion, params }: 
         time={time}
         speed={0.05}
         size={0.2 * (params.rbcSize ?? 1)}
-        flat
         jitter={0.55}
         onClick={pick('rbc')}
       />

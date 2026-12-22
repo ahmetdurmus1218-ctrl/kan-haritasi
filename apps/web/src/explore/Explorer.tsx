@@ -2,10 +2,10 @@ import { bodyFor } from '../lib/bodyChoice';
 import { type ComponentType, type LazyExoticComponent, type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls, type CameraControlsImpl } from '@react-three/drei';
-import { Box3, MathUtils, type PerspectiveCamera, Plane, Sphere, Vector3 } from 'three';
+import { Box3, type BufferGeometry, MathUtils, type Matrix4, type PerspectiveCamera, Plane, Sphere, Vector3 } from 'three';
 import { Env } from './sceneEnv';
-import { type Sex, type SystemId, structureById, systemById, testByKey } from '@kh/catalog';
-import { interiorArchetype, interiorById, interiorFor, interiorProvenance, stagePersonal } from '@kh/analysis';
+import { type Sex, type SystemId, partDef, structureById, systemById, testByKey } from '@kh/catalog';
+import { type LabObservation, interiorArchetype, interiorById, interiorFor, interiorPersonal, interiorProvenance, stagePersonal } from '@kh/analysis';
 import { useHealthModel } from '../lib/analysisBridge';
 import { useUnlockedVault } from '../state/VaultContext';
 import { type Route, type SimulationMode, go } from '../state/router';
@@ -20,20 +20,21 @@ import { formatDate } from '../lib/format';
 import { highlightName, highlightsFrom, withFindingHighlights, withImagingHighlights } from '../anatomy/highlight';
 import { BodyScene, type PickInfo, type PointerInfo } from '../anatomy/BodyScene';
 import { ORGANS, insidesOf } from '../anatomy/organs';
-import { interiorParts, sectionPlane, sectionSpec, sectionable, stageParts } from '../anatomy/section';
+import { regionAt, regionDef } from '../anatomy/regions';
+import { interiorOffset, interiorParts, sectionPlane, sectionSpec, sectionable, stageParts } from '../anatomy/section';
 import { partLabel, partLatin } from '../anatomy/names';
 import { interiorForStructure, routeForNode } from '../lib/anatomyNav';
 import { type BodyModel, elementKey, webglAvailable } from '../anatomy/models';
 import { highlightColor } from '../anatomy/palette';
 import { useLook } from '../anatomy/surface';
 import { Banner } from '../components/ui';
-import { LayersIcon, MaximizeIcon, MinimizeIcon } from '../components/icons';
+import { ChevronLeftIcon, LayersIcon, MaximizeIcon, MinimizeIcon } from '../components/icons';
 import { setImmersive, useImmersive } from '../state/immersive';
 import { useModels, structureBoxes } from './useModels';
 import { INTRO_START, OVERVIEW, PRESETS, type Shot, applyShot, direction, frameBox, overviewShot, panelOffset, shotDistance } from './camera';
 import { type Phase, SceneDirector } from './SceneDirector';
 import { type Entry, InteriorWorld, type Leaving, WORLD_FOV, type WorldView } from './inside/InteriorScene';
-import { type ActionTarget, LEVEL_DEPTH, type LevelAction, type LevelView, clampStage, levelActions, levelCrumbs, levelView, structureOfInterior } from './interiorNav';
+import { type ActionTarget, LEVEL_DEPTH, type LevelAction, type LevelView, clampStage, levelActions, levelCrumbs, levelView, shortTitle, structureOfInterior } from './interiorNav';
 import { LevelDock } from './LevelDock';
 import { BodyIntroPanel, OrganPanel, type OrganTab, SystemPanel, TestPanel, elementLabel, vesselParts } from './BodyPanels';
 import { MENU_SYSTEMS, inBody, isSystemId, structuresOfSystem, systemColor } from './systems';
@@ -47,8 +48,19 @@ import { TISSUE_IDS, type TissueId } from './inside/tissues';
 import { useInside } from './inside/state';
 import { InsidePanel, SimulationBadge } from './inside/InsidePanel';
 import { personalFor } from './inside/personal';
-import { type InsideSceneProps, SceneThemeContext } from './inside/kit';
+import { type InsideSceneProps, type SimScrub, SimScrubContext, StageDepthContext, SceneThemeContext } from './inside/kit';
 import type { InsideState } from './inside/state';
+import { useLabelBus } from './labels/bus';
+import { LabelAnchors } from './labels/LabelAnchors';
+import { LabelOverlay } from './labels/LabelOverlay';
+import { FlowRoutes, routesFor } from './labels/FlowRoutes';
+import { ScaleRail } from './labels/ScaleRail';
+import { DiveOverlay } from './labels/DiveOverlay';
+import { ResultCard } from './labels/ResultCard';
+import { TimelineBar } from './labels/TimelineBar';
+import { timelineOf } from './labels/timeline';
+import { type LabelText, UNIT_LAYERS, objectText, partText, wholeText, worldText } from './labels/text';
+import { BODY_SIZE, type RailNode, fieldOf, formatZoom, passText, railIndex, railNodes, railPosition, sizeOf } from './labels/scale';
 
 type ExploreRoute = Extract<Route, { name: 'body' }> | Extract<Route, { name: 'simulation' }> | Extract<Route, { name: 'interior' }>;
 
@@ -66,13 +78,32 @@ function routeOf(def: { organId: string }, t: ActionTarget): Route {
   return { name: 'body' };
 }
 
+/** Kesitte yalnız biri kadrajlanan çift organlar. */
+const PAIRED = new Set(['kidneys', 'eyes', 'ear', 'adrenals', 'ovaries', 'testes', 'breasts']);
+const paired = (structure: string, interior?: string) => PAIRED.has(structure) || interior === 'urinary-tract.renal-pelvis';
+const halves = new WeakMap<object, Box3>();
+/** Parçanın, kişinin solunda (x > 0) kalan yarısının kutusu; sol-sağ aynı ağda gelebilir. */
+function leftHalf(p: { geometry?: BufferGeometry; matrix?: Matrix4; box: Box3 }): Box3 {
+  if (p.box.min.x >= 0 || p.box.max.x <= 0) return p.box.min.x >= 0 ? p.box : new Box3();
+  const pos = p.geometry?.getAttribute('position');
+  if (!pos || !p.matrix) return p.box;
+  let b = halves.get(p.geometry!);
+  if (!b) {
+    b = new Box3();
+    const v = new Vector3();
+    for (let i = 0; i < pos.count; i++) if (v.fromBufferAttribute(pos, i).applyMatrix4(p.matrix).x > 0) b.expandByPoint(v);
+    halves.set(p.geometry!, b);
+  }
+  return b;
+}
+
 /** Görünür alan (panelin kapatmadığı kısım) için kadraj mesafesi çarpanı. */
-function coverFactor(cam: PerspectiveCamera, vp: { width: number; height: number }, cover: { right: number; bottom: number }): number {
+function coverFactor(cam: PerspectiveCamera, vp: { width: number; height: number }, cover: { right: number; bottom: number; top?: number }): number {
   if (vp.width <= 0 || vp.height <= 0) return 1;
   const vt = Math.tan(MathUtils.degToRad(cam.fov) / 2);
   const aspect = vp.width / vp.height;
   const full = Math.min(vt, vt * aspect);
-  const fh = Math.max(0.4, (vp.height - cover.bottom) / vp.height);
+  const fh = Math.max(0.4, (vp.height - cover.bottom - (cover.top ?? 0)) / vp.height);
   const fw = Math.max(0.4, (vp.width - cover.right) / vp.width);
   const vis = Math.min(vt * fh, vt * aspect * fw);
   return Math.sin(Math.atan(full)) / Math.sin(Math.atan(vis));
@@ -332,7 +363,36 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     const ids = allParts.filter((p) => p.structure === interiorStructure && !!p.label && labels.includes(p.label)).map((p) => p.id);
     return ids.length ? new Set(ids) : null;
   }, [section, lv, interiorStructure, allParts]);
-  const focusParts = useMemo(() => (part ? new Set(part.ids) : sectionPart), [part, sectionPart]);
+  // Bölüm iç dünyasında (burun, böbrek havuzu…) aynı yapının uzaktaki bölümleri çizilmez: burnun altında gırtlak asılı kalmasın
+  const awayParts = useMemo(() => {
+    const own = section && lv ? interiorParts(lv.def.organId) : [];
+    if (!own.length || interiorStructure === 'heart') return null;
+    const mine = allParts.filter((p) => p.structure === interiorStructure);
+    const near = new Box3();
+    for (const p of mine) if (own.includes(p.label ?? '')) near.union(p.box);
+    if (near.isEmpty()) return null;
+    near.expandByVector(near.getSize(new Vector3()).multiplyScalar(0.25));
+    const out = mine.filter((p) => !own.includes(p.label ?? '') && !near.containsPoint(p.box.getCenter(new Vector3()))).map((p) => p.id);
+    return out.length ? new Set(out) : null;
+  }, [section, lv, interiorStructure, allParts]);
+  /** Son gösterilen vücut görünümü kesit miydi; dalışın yöneleceği nokta. */
+  const wasCut = useRef(false);
+  const diveTo = useRef<Vector3 | null>(null);
+  useEffect(() => {
+    if (sceneKey === 'body') wasCut.current = sectionCut;
+  }, [sceneKey, sectionCut]);
+  // Kesitte dokunulan bölüm: aydınlanır, varsa akış yolu çizilir (kamera yerinde kalır).
+  const [tapped, setTapped] = useState<{ structure: string; label: string | null } | null>(null);
+  useEffect(() => setTapped(null), [lv?.def.organId, lv?.idx, section]);
+  useEffect(() => {
+    if (tapped === null && sceneKey === 'body') diveTo.current = null;
+  }, [tapped, sceneKey]);
+  const tappedParts = useMemo(() => {
+    if (!section || !tapped) return null;
+    return new Set(allParts.filter((p) => p.structure === tapped.structure && (tapped.label === null || p.label === tapped.label || !!regionDef(tapped.structure, tapped.label))).map((p) => p.id));
+  }, [section, tapped, allParts]);
+  const routes = useMemo(() => (sectionCut && tapped ? routesFor(tapped.structure, tapped.label, models.parts, body) : []), [sectionCut, tapped, models.parts, body]);
+  const focusParts = useMemo(() => (part ? new Set(part.ids) : (tappedParts ?? sectionPart)), [part, tappedParts, sectionPart]);
 
   // Sonuçla ilişkili organlar belirgin; diğerleri soluk (genel görünüm ve sistem seviyesinde).
   const resultMode = resultFocus && highlights.size > 0 && !structure && !focusTest;
@@ -371,15 +431,29 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     // Bölüm iç dünyasında (ör. gırtlak) düzlem bölümün ortasından geçer; yoksa organın ortasından.
     const own = interiorParts(lv.def.organId);
     let b = boxes.get(interiorStructure);
-    if (own.length) {
+    const boxOfParts = (labels: string[]) => {
       const pb = new Box3();
-      for (const p of allParts) if (p.structure === interiorStructure && p.label && own.includes(p.label)) pb.union(p.box);
+      for (const p of allParts) if (p.structure === interiorStructure && p.label && labels.includes(p.label)) pb.union(paired(interiorStructure, lv.def.organId) ? leftHalf(p) : p.box);
+      return pb;
+    };
+    if (own.length) {
+      const pb = boxOfParts(own);
       if (!pb.isEmpty()) b = pb;
+    } else if (interiorStructure === 'breasts') {
+      // Çift organda yandan kesit tek memenin ortasından geçer
+      const one = new Box3();
+      for (const p of allParts) if (p.structure === interiorStructure) one.union(leftHalf(p));
+      if (!one.isEmpty()) b = one;
     }
-    return b ? sectionPlane(interiorStructure, b) : null;
+    const at = own.length ? [] : stageParts(interiorStructure, lv.stage.id, lv.stage.node, lv.def.organId);
+    return b ? sectionPlane(interiorStructure, b, at.length ? boxOfParts(at) : null, interiorOffset(lv.def.organId)) : null;
   }, [sectionCut, interiorStructure, boxes, lv, allParts]);
+  // Basamaklar arasında düzlem atlamaz, yeni yerine kayar (PlaneSlide)
+  const planeKind = sectionClip ? `${interiorStructure}|${body}|${sectionClip.normal.toArray().join()}` : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız organ ya da kesit yönü değişince yeni düzlem
+  const slidingPlane = useMemo(() => sectionClip?.clone() ?? null, [planeKind]);
   const clipPlane = useMemo<Plane | null>(() => {
-    if (sectionClip) return sectionClip;
+    if (sectionClip) return slidingPlane;
     if (!clip.on) return null;
     const b = new Box3();
     for (const id of focus ?? boxes.keys()) {
@@ -393,13 +467,18 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     // Düzlemin önündeki (kameraya bakan) kısım kesilir: önden → z, yandan → x (kişinin solu), üstten → y
     const n = clip.axis === 'x' ? new Vector3(-1, 0, 0) : clip.axis === 'y' ? new Vector3(0, -1, 0) : new Vector3(0, 0, -1);
     return new Plane(n, at);
-  }, [clip, focus, boxes, sectionClip]);
+  }, [clip, focus, boxes, sectionClip, slidingPlane]);
 
   /* ---------------------------------------------------------- kamera */
   const controlsRef = useRef<CameraControlsImpl | null>(null);
   const cameraRef = useRef<PerspectiveCamera | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const coverRef = useRef({ right: 0, bottom: 0 });
+  const coverRef = useRef<{ right: number; bottom: number; top?: number }>({ right: 0, bottom: 0 });
+  // İç dünyada üst çubuk + ölçek rayının yüksekliği: model onların altında kadrajlanır
+  const headRef = useRef<HTMLDivElement>(null);
+  const [headH, setHeadH] = useState(64);
+  const [cardH, setCardH] = useState(0);
+  const coverTop = lv ? headH + (cardH > 60 ? cardH : 0) : 0;
   // Görünür alan: tuval boyutu + panelin kapattığı kısım (3B kadraj ekran oranına ve panele göre hesaplanır).
   const [cover, setCover] = useState({ right: 0, bottom: 0 });
   const [vp, setVp] = useState({ width: 0, height: 0 });
@@ -412,7 +491,10 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const worldView = useMemo<WorldView>(() => ({ width: Math.max(1, vp.width), height: Math.max(1, vp.height), right: cover.right, bottom: cover.bottom }), [vp, cover]);
+  const worldView = useMemo<WorldView>(() => ({ width: Math.max(1, vp.width), height: Math.max(1, vp.height), right: cover.right, bottom: cover.bottom, top: coverTop }), [vp, cover, coverTop]);
+  useEffect(() => {
+    coverRef.current = { ...coverRef.current, top: coverTop };
+  }, [coverTop]);
   /** Ekrana sığma denetimi için kadraja alınan nesnenin küresi (dünya koordinatı). */
   const subjectRef = useRef<{ center: [number, number, number]; radius: number } | null>(null);
   const onSubject = useCallback((sub: { center: [number, number, number]; radius: number } | null) => {
@@ -462,11 +544,23 @@ export function Explorer({ route }: { route: ExploreRoute }) {
         const [az, el] = sectionSpec(structure).view;
         if (sectionPart) {
           const pb = new Box3();
-          for (const p of allParts) if (sectionPart.has(p.id)) pb.union(p.box);
-          if (!pb.isEmpty()) return frameBox(pb, [az, el], cam, 1.7, 0.045);
+          for (const p of allParts) if (sectionPart.has(p.id)) pb.union(paired(structure, lv?.def.organId) ? leftHalf(p) : p.box);
+          if (!pb.isEmpty()) return frameBox(pb, [az, el], cam, lv && interiorParts(lv.def.organId).length ? 1.05 : 1.7, 0.012);
         }
         const k = lv ? (lv.idx % 3) - 1 : 0;
-        return frameBox(b, [az + k * 12, el + Math.abs(k) * 4], cam, 0.95);
+        // Çift organda biri yakından gösterilir (öteki kenarda kalır): iki küçük organ yerine tek, okunur kesit
+        let box = b;
+        if (PAIRED.has(structure)) {
+          const one = new Box3();
+          for (const p of allParts) if (p.structure === structure) one.union(leftHalf(p));
+          if (!one.isEmpty()) box = one;
+        } else if (structure === 'uterus') {
+          // Yanlara uzanan bağlar kadrajı küçültmesin
+          const own = new Box3();
+          for (const p of allParts) if (p.structure === structure && p.label !== 'ligaments') own.union(p.box);
+          if (!own.isEmpty()) box = own;
+        }
+        return frameBox(box, [az + k * 12, el + Math.abs(k) * 4], cam, 0.95, 0.007);
       }
       return b ? frameBox(b, ORGANS[structure]?.view ?? [0, 5], cam, 1.45) : OVERVIEW;
     }
@@ -499,7 +593,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
       const k = coverFactor(cam, viewport(), coverRef.current);
       const t = new Vector3(...raw.target);
       const shot = { position: t.clone().add(new Vector3(...raw.position).sub(t).multiplyScalar(k)).toArray() as Shot['position'], target: raw.target };
-      c.minDistance = 0.05;
+      c.minDistance = 0.02;
       c.maxDistance = 6;
       void applyShot(c, shot, animate);
       void panelOffset(c, cam, viewport(), coverRef.current, animate, shotDistance(shot));
@@ -532,7 +626,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     frame(!reducedMotion);
     // focusReady: model geldiğinde tekrar kadrajla; frame her render'da yeni olduğundan bağımlılıkta yok.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownKey, structure, system, focusTest, partKey, focusReady, intro, reducedMotion, controlsReady, body, vp.width, vp.height, detached, section, lv?.idx]);
+  }, [shownKey, structure, system, focusTest, partKey, focusReady, intro, reducedMotion, controlsReady, body, vp.width, vp.height, detached, section, lv?.def.organId, lv?.idx, coverTop]);
 
   // "İçine gir": kamera organa yaklaşır ve içine dalar; perde bu hareketin sonunda kapanır (SceneDirector delay).
   useEffect(() => {
@@ -540,6 +634,17 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     const c = controlsRef.current;
     const b = structure ? boxes.get(structure) : undefined;
     if (!c || !b) return;
+    if (wasCut.current) {
+      // Kesitten derine: kamera kesit yüzünün önünde kalır (düzlemi geçince organ görünmez olurdu), seçili noktaya yaklaşır
+      const cam = cameraRef.current;
+      const at = diveTo.current ?? c.getTarget(new Vector3());
+      const dist = c.distance * 0.4;
+      const eye = at.clone().addScaledVector(c.getPosition(new Vector3()).sub(c.getTarget(new Vector3())).normalize(), dist);
+      c.smoothTime = reducedMotion ? 0.15 : 0.5;
+      if (cam) void panelOffset(c, cam, viewport(), coverRef.current, true, dist);
+      void c.setLookAt(eye.x, eye.y, eye.z, at.x, at.y, at.z, true);
+      return;
+    }
     const center = b.getCenter(new Vector3());
     const r = Math.max(0.02, b.getBoundingSphere(new Sphere()).radius);
     const d = c.getPosition(new Vector3()).sub(c.getTarget(new Vector3())).normalize();
@@ -591,13 +696,13 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   const shownKeyRef = useRef(shownKey);
   shownKeyRef.current = shownKey;
   const onCover = useCallback((next: { right: number; bottom: number }) => {
-    coverRef.current = next;
+    coverRef.current = { ...next, top: coverRef.current.top };
     setCover((p) => (p.right === next.right && p.bottom === next.bottom ? p : next));
     const c = controlsRef.current;
     const cam = cameraRef.current;
     // İçeri-gir sahnelerinde kamera damarın/dokunun içinde; yana kaydırmak onu dışarı taşır.
     // Doku/hücre sahnelerinde (in:) ise nesne panelin arkasında kalmasın diye odak kaydırılır.
-    if (c && cam && (shownKeyRef.current === 'body' || shownKeyRef.current.startsWith('in:'))) void panelOffset(c, cam, viewport(), next, true);
+    if (c && cam && (shownKeyRef.current === 'body' || shownKeyRef.current.startsWith('in:'))) void panelOffset(c, cam, viewport(), coverRef.current, true);
   }, []);
   // Alan boyu değişince (üst çubuk belirir/gizlenir, telefon döner) nesne görünür kısmın ortasında kalsın.
   useEffect(() => {
@@ -662,6 +767,12 @@ export function Explorer({ route }: { route: ExploreRoute }) {
       if (tooltipRef.current) tooltipRef.current.style.display = 'none';
       if (intro) endIntro();
       const point = p.point ?? [0, 0, 0];
+      if (section) {
+        const box = rawBoxes.get(p.structure);
+        const label = p.structure === structure ? (p.label ?? (box ? regionAt(p.structure, box, new Vector3(...point)) : null)) : null;
+        setTapped((t) => (t && t.structure === p.structure && t.label === label ? null : { structure: p.structure, label }));
+        return;
+      }
       if (structure && p.structure === structure && p.label) {
         const group = vessels.find((v) => v.ids.includes(p.partId));
         setPartKey(group?.id ?? null);
@@ -671,7 +782,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
       setCloud({ structure: p.structure, partId: null, point });
       if (p.structure !== structure) go({ name: 'body', structure: p.structure });
     },
-    [structure, vessels, intro],
+    [structure, vessels, intro, section, rawBoxes],
   );
 
   const projectToNdc = (sid: string | undefined): [number, number] => {
@@ -843,12 +954,26 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   useEffect(() => setPicked(null), [lv?.def.organId, lv?.idx]);
   const lvScene = shownLv?.scene.kind === 'inside' ? shownLv.scene : null;
   const LvComp = lvScene ? SCENES[lvScene.id] : undefined;
+  // Zaman çubuğu: sahnenin süreci bölümlere ayrılır; kaydırınca sahne o ana gider.
+  const timeline = useMemo(() => (lvScene ? timelineOf(lvScene.id) : null), [lvScene]);
+  const scrub = useRef<SimScrub>({ time: null, beat: null, redraw: () => undefined });
+  const [segment, setSegment] = useState<{ i: number; touched: boolean } | null>(null);
+  const [tlPlaying, setTlPlaying] = useState(!reducedMotion);
+  useEffect(() => setSegment(null), [lv?.def.organId, lv?.idx]);
+  const onSegment = useCallback((i: number, touched: boolean) => setSegment({ i, touched }), []);
+  const live = timeline && segment && (timeline.kind === 'beat' || segment.touched) ? timeline.segments[segment.i] : undefined;
+  const lvStage = live?.stage ?? lvScene?.stage ?? 0;
+  const lvPlaying = timeline ? tlPlaying : !reducedMotion;
   const lvState = useMemo<InsideState | null>(
-    () => (lvScene ? { scene: lvScene.id, stage: lvScene.stage, playing: !reducedMotion, speed: 1, auto: false, selected: picked ?? lvScene.selected, view: 'typical', process: lvScene.stage > 0 } : null),
-    [lvScene, reducedMotion, picked],
+    () => (lvScene ? { scene: lvScene.id, stage: lvStage, playing: lvPlaying, speed: 1, auto: false, selected: picked ?? (lvStage === lvScene.stage ? lvScene.selected : null), view: 'typical', process: lvStage > 0 } : null),
+    [lvScene, lvStage, lvPlaying, picked],
   );
   const lvParams = useMemo(() => (lvScene ? personalFor(lvScene.id, interp, INSIDE_CONTENT[lvScene.id].tests, structure).typical : {}), [lvScene, interp, structure]);
   const lvActions = useMemo(() => (lv ? levelActions(lv) : []), [lv]);
+  const backAction = lvActions.find((a) => a.id === 'back');
+  const [pathOpen, setPathOpen] = useState(false);
+  useEffect(() => setPathOpen(false), [lv?.def.organId, lv?.idx]);
+  const tapRoutes = useMemo(() => !!interiorStructure && sectionCut && routesFor(interiorStructure, null, models.parts, body).length > 0, [interiorStructure, sectionCut, models.parts, body]);
   const lvPersonal = useMemo(() => (lv ? stagePersonal(lv.stage, health) : null), [lv, health]);
   const lvProv = lv ? interiorProvenance(lv.def, health) : null;
   const lvLabel = lvProv?.personal3D ? 'Organ: senin görüntünden · içerisi eğitimsel' : 'Eğitimsel · Temsili anatomi';
@@ -860,8 +985,222 @@ export function Explorer({ route }: { route: ExploreRoute }) {
         onOpen: () => go({ name: 'personalOrgan', id: lv!.def.organId }),
       }
     : null;
-  const pickedInfo = picked && lvScene ? (INSIDE_CONTENT[lvScene.id].objects[picked] ?? null) : null;
   const busy = phase !== 'idle' || holding;
+
+  /* ---------------------------------------------------------- etiketler, ölçek, dalış */
+  const bus = useLabelBus();
+  const realParts = useRef(new Set<string>());
+  realParts.current = realStructures;
+  /** Sahnedeki nesne anahtarı → etiket anahtarı (vücut parçası: bölüm ya da bütün organ). */
+  const translateKey = useCallback(
+    (raw: string): string | null => {
+      if (!raw.startsWith('part:')) return raw;
+      const [st, label] = raw.slice(5).split('|') as [string, string];
+      if (structure) return st !== structure ? (section ? `s:${st}` : null) : label ? `p:${st}|${label}` : `s:${st}`;
+      return system ? `s:${st}` : null;
+    },
+    [structure, system, section],
+  );
+  const labelScene = shownInside ?? lvScene?.id ?? null;
+  const labelText = useCallback(
+    (key: string): LabelText | null => {
+      if (key.startsWith('p:')) {
+        const [st, label] = key.slice(2).split('|') as [string, string];
+        return partText(st, label);
+      }
+      if (key.startsWith('s:')) {
+        const s = structureById.get(key.slice(2));
+        return s ? { name: s.nameTr.replace(/ \(şematik\)$/i, ''), text: wholeText(s.id) } : null;
+      }
+      return labelScene ? objectText(labelScene, key) : worldText(key);
+    },
+    [labelScene],
+  );
+  const [worldPick, setWorldPick] = useState<string | null>(null);
+  useEffect(() => setWorldPick(null), [lv?.def.organId, lv?.idx, shownKey]);
+  const [bodyPick, setBodyPick] = useState<string | null>(null);
+  useEffect(() => setBodyPick(null), [structure, system, body, partKey, route.name]);
+  const onLabel = (key: string) => {
+    diveTo.current = bus.anchors.get(key)?.world.clone() ?? null;
+    if (key.startsWith('p:') || key.startsWith('s:')) {
+      const [st, label = null] = key.slice(2).split('|') as [string, string | undefined];
+      if (section) return setTapped((t) => (t && t.structure === st && t.label === label ? null : { structure: st, label }));
+      return setBodyPick((k) => (k === key ? null : key));
+    }
+    if (shownInside) return insideActions.select(insideState?.selected === key ? null : key);
+    if (lvScene) return setPicked((k) => (k === key ? null : key));
+    setWorldPick((k) => (k === key ? null : key));
+  };
+  /** Vücut görünümünde açılan yazıya dokunma: organa ya da bölümün ayrıntısına gider. */
+  const openLabel = (key: string) => {
+      const [st, label = null] = key.slice(2).split('|') as [string, string | undefined];
+      setBodyPick(null);
+      if (st !== structure) return go({ name: 'body', structure: st });
+      const g = vessels.find((v) => !v.element && v.ids.some((id) => allParts.some((p) => p.id === id && p.label === label))) ?? vessels.find((v) => v.def?.key === label);
+      setPartKey((k) => (g && k !== g.id ? g.id : null));
+      const a = bus.anchors.get(key);
+      if (a) setCloud({ structure: st, partId: g?.id ?? null, point: a.world.toArray() as [number, number, number] });
+  };
+  const labelSelected = section ? (tapped ? (tapped.label ? `p:${tapped.structure}|${tapped.label}` : `s:${tapped.structure}`) : null) : shownKey === 'body' ? bodyPick : shownInside ? (insideState?.selected ?? null) : lvScene ? picked : worldPick;
+  // Basamağın konusu olan bölüm/nesne etiketlerde önce gelir.
+  const stageKeys = useMemo(() => {
+    const out = new Set<string>();
+    if (section && lv && interiorStructure) for (const l of stageParts(interiorStructure, lv.stage.id, lv.stage.node, lv.def.organId)) out.add(`p:${interiorStructure}|${l}`);
+    if (lvState?.selected) out.add(lvState.selected);
+    const sc = shownLv?.scene;
+    if (sc?.kind === 'interior' && sc.focus.startsWith('path:') && shownLv?.def.interiorScene.kind === 'pathway') out.add(`station:${shownLv.def.interiorScene.signal}:${sc.focus.slice(5)}`);
+    if (sc?.kind === 'wall' && sc.highlight !== undefined) out.add(`layer:${shownLv?.def.wallLayers?.[sc.highlight]?.name ?? ''}`);
+    return out;
+  }, [section, lv, interiorStructure, lvState?.selected, shownLv]);
+  const labelWeight = useCallback((k: string) => (stageKeys.has(k) ? 3 : k.startsWith('s:') && structure ? -0.25 : 0), [stageKeys, structure]);
+  const pickedInfo = useMemo<{ name: string; text: string } | null>(() => {
+    if (section && tapped) {
+      const t = tapped.label ? partText(tapped.structure, tapped.label) : null;
+      const def = tapped.label ? (regionDef(tapped.structure, tapped.label) ?? partDef(tapped.structure, tapped.label)) : undefined;
+      const s = structureById.get(tapped.structure);
+      if (t) return { name: t.name, text: def?.info ?? t.text };
+      return s ? { name: s.nameTr, text: s.blurb } : null;
+    }
+    if (picked && lvScene) return INSIDE_CONTENT[lvScene.id].objects[picked] ?? null;
+    if (worldPick && shownKey.startsWith('ic:')) return worldText(worldPick);
+    return null;
+  }, [section, tapped, picked, lvScene, worldPick, shownKey]);
+  const unpick = () => {
+    setTapped(null);
+    setPicked(null);
+    setWorldPick(null);
+  };
+
+  const lvOrgan = lv?.def.organId;
+  // Organın gerçek boyu: 3B modelin en uzun kenarı (model metre ölçeğindedir)
+  const organSize = useMemo(() => {
+    const whole = interiorStructure ? rawBoxes.get(interiorStructure) : undefined;
+    if (!whole || !interiorStructure) return 0.1;
+    // Bölüm iç dünyasında (mesane, soluk borusu…) o bölümün, çift organda birinin boyu
+    const own = lvOrgan ? interiorParts(lvOrgan) : [];
+    const one = new Box3();
+    for (const p of allParts) {
+      if (p.structure !== interiorStructure || (own.length ? !own.includes(p.label ?? '') : p.label === 'ligaments')) continue;
+      one.union(paired(interiorStructure, lvOrgan) ? leftHalf(p) : p.box);
+    }
+    const b = one.isEmpty() ? whole : one;
+    const v = b.getSize(new Vector3());
+    return Math.max(0.005, v.x, v.y, v.z);
+  }, [interiorStructure, rawBoxes, allParts, lvOrgan]);
+  /** Kameranın en son yerleştiği iç dünya seviyesi (dalışın başladığı yer). */
+  const settled = useRef<LevelView | null>(null);
+  useEffect(() => {
+    if (!busy && sceneKey === shownKey) settled.current = lv;
+  }, [busy, sceneKey, shownKey, lv]);
+  // İki parmağı kapatmak: kadrajdan yeterince uzaklaşınca bir üst seviyeye çıkar (dalış ekranındaki ipucu)
+  const framed = useRef(0);
+  useEffect(() => {
+    framed.current = 0;
+    if (busy || !lv) return;
+    const t = window.setTimeout(() => (framed.current = controlsRef.current?.distance ?? 0), 1300);
+    return () => window.clearTimeout(t);
+  }, [busy, lv, section, shownKey]);
+  const pinch = useRef<{ d: number; done: boolean } | null>(null);
+  const pinchLive = useRef({ on: false, up: goUp });
+  pinchLive.current = { on: !!lv && !busy && !immersive, up: goUp };
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const span = (e: TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY);
+    const start = (e: TouchEvent) => {
+      pinch.current = e.touches.length === 2 && pinchLive.current.on ? { d: span(e), done: false } : null;
+    };
+    const move = (e: TouchEvent) => {
+      const p = pinch.current;
+      const c = controlsRef.current;
+      if (!p || p.done || !c || e.touches.length !== 2 || !framed.current || p.d < 60) return;
+      const far = c.distance >= Math.min(framed.current * 1.7, c.maxDistance * 0.97);
+      if (span(e) / p.d < 0.6 && far) {
+        p.done = true;
+        pinchLive.current.up();
+      }
+    };
+    const end = () => (pinch.current = null);
+    const opt = { capture: true, passive: true };
+    el.addEventListener('touchstart', start, opt);
+    el.addEventListener('touchmove', move, opt);
+    el.addEventListener('touchend', end, opt);
+    el.addEventListener('touchcancel', end, opt);
+    return () => {
+      el.removeEventListener('touchstart', start, opt);
+      el.removeEventListener('touchmove', move, opt);
+      el.removeEventListener('touchend', end, opt);
+      el.removeEventListener('touchcancel', end, opt);
+    };
+  }, []);
+  const markerRef = useRef<HTMLSpanElement>(null);
+  const fillRef = useRef<HTMLSpanElement>(null);
+  const zoomRef = useRef<HTMLSpanElement>(null);
+  const railView = lv ?? (phase !== 'idle' ? settled.current : null);
+  const nodes = useMemo(() => (railView ? railNodes(railView, organSize) : []), [railView, organSize]);
+  const railAt = lv ? railIndex(lv, nodes) : railView ? 1 : 0;
+  const from = settled.current;
+  const sizeNow = (v: LevelView | null) => (v ? sizeOf(v, organSize) : organSize);
+  const insideSize = inside ? fieldOf(inside.scene) : 0;
+  const dive = useRef({ a: 0, b: 0, za: 1, zb: 1, last: 1 });
+  if (phase === 'idle') {
+    const base = structure || lv ? organSize : BODY_SIZE;
+    dive.current = {
+      a: from && lv && from.def === lv.def ? railIndex(from, nodes) : 1,
+      b: railAt,
+      za: Math.max(1, base / (shownInside ? fieldOf(shownInside) : sizeNow(from))),
+      zb: Math.max(1, base / (inside ? insideSize : sizeNow(lv))),
+      last: nodes.length - 1,
+    };
+  }
+  const onProgress = (u: number) => {
+    const d = dive.current;
+    const e = u * u * (3 - 2 * u);
+    const at = (railPosition(d.a, d.b, e) / Math.max(1, d.last)) * 100;
+    if (markerRef.current) markerRef.current.style.left = `${at}%`;
+    if (fillRef.current) fillRef.current.style.width = `${at}%`;
+    if (zoomRef.current) zoomRef.current.textContent = formatZoom(Math.exp(Math.log(d.za) + (Math.log(d.zb) - Math.log(d.za)) * e));
+  };
+  const diving = phase !== 'idle' && !reducedMotion && !immersive;
+  const diveTitle = inside ? INSIDE[inside.scene].title : lv ? (lv.idx === 0 ? lv.def.name : shortTitle(lv.stage)) : structure ? structureById.get(structure)!.nameTr : 'Vücut';
+  const diveText = inside && !lv ? passText(null, { scene: { kind: 'inside', id: inside.scene, stage: 0, selected: null, depth: 0 }, level: 'tissue' } as unknown as LevelView, dir) : passText(from, lv, dir);
+
+  // Üst çubuk ve ölçek rayının kapladığı yükseklik (etiketler altından başlar)
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const on = () => setHeadH(Math.round(el.getBoundingClientRect().height));
+    on();
+    const ro = new ResizeObserver(on);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [immersive]);
+  const phone = vp.width < 768;
+  const labelTop = headH + (shownKey === 'body' && route.name === 'body' && system && phone ? 46 : 8);
+  const center: [number, number] = [(vp.width - cover.right) / 2 / Math.max(1, vp.width), 1 - (vp.height - cover.bottom + coverTop) / 2 / Math.max(1, vp.height)];
+
+  /* ---------------------------------------------------------- sonucun organın üstünde */
+  const cardLabs = useMemo<LabObservation[]>(() => {
+    if (!lv) return [];
+    const list = lv.idx === 0 ? interiorPersonal(lv.def, health) : (lvPersonal?.labs ?? []);
+    const rank = (l: LabObservation) => (l.critical ? 0 : l.status === 'high' || l.status === 'low' ? 1 : l.status === 'normal' ? 2 : 3);
+    return [...list].sort((x, y) => rank(x) - rank(y));
+  }, [lv, health, lvPersonal]);
+  const [cardOpen, setCardOpen] = useState<boolean | null>(null);
+  const [cardIdx, setCardIdx] = useState(0);
+  useEffect(() => setCardIdx(0), [lv?.def.organId, lv?.idx]);
+  // Dokunmadıkça yalnız organın ilk görünümünde açık; diğer seviyelerde küçük düğme.
+  const showCard = cardLabs.length > 0 && (cardOpen ?? (lv?.idx === 0 && vp.height >= 720));
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return setCardH(0);
+    const on = () => setCardH(Math.round(el.getBoundingClientRect().height));
+    on();
+    const ro = new ResizeObserver(on);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [showCard, cardLabs.length, busy, immersive]);
   // Ekrana sığma denetimi: vücut seviyesinde odaktaki organın küresi (iç dünyada sahne kendisi bildirir).
   if (shownKey === 'body') {
     // Kesit basamağında kamera bölüme (ör. kapak) yaklaşır: kadraj o bölümün küresidir.
@@ -969,6 +1308,11 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   // Vücut seviyesinin arayüzü (sistem menüsü, araçlar, bilgi paneli) yalnızca vücut sahnesinde; iç dünyada seviye paneli.
   const bodyUi = shownKey === 'body' && route.name !== 'interior';
   const navLevel = lv ? lv.level : structure ? 'organ' : system ? 'system' : 'body';
+  // Etiketler: iç dünya, doku/hücre ve simülasyon sahnelerinde ad + cümle; vücutta organ ve sistem görünümünde yalnız ad.
+  const labelScope = shownKey !== 'body' || section || (route.name === 'body' && (!!structure || !!system));
+  const labelsOn = labelScope && !busy && !immersive && !intro && !cloud && !scenePending && vp.width > 0 && sceneKey === shownKey && (shownKey !== 'body' || !structure || boxes.has(structure));
+  const labelEpoch = `${canvasKey}|${shownKey}|${lv?.def.organId ?? ''}|${lv?.idx ?? ''}|${lvStage}|${insideState?.stage ?? ''}|${structure ?? ''}|${system ?? ''}|${section}|${body}|${partKey ?? ''}|${focusReady}|${models.done}|${[...hidden].join()}|${isolate}|${innerView}|${clip.on ? clip.axis + clip.at.toFixed(2) : ''}|${detached}`;
+  const compactLabels = shownKey === 'body' && !section;
   const onPhase = (p: Phase) => {
     // Yavaş karede React ardışık evreleri birleştirir; kök öznitelik her evreyi hemen bildirir.
     if (rootRef.current) rootRef.current.dataset.transition = p;
@@ -994,6 +1338,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
             'data-stage-index': lv.idx + 1,
             'data-current-level': lv.stage.scale,
             'data-current-node': lv.stage.kind,
+            'data-stage-count': lv.def.stages.length,
             'data-type': lv.def.type,
             'data-archetype': interiorArchetype(lv.def),
             'data-scene-kind': lv.micro ?? (lv.scene.kind === 'interior' ? lv.def.interiorScene.kind : lv.scene.kind === 'wall' ? 'wall' : `inside:${lv.scene.id}`),
@@ -1024,10 +1369,16 @@ export function Explorer({ route }: { route: ExploreRoute }) {
         }}
       >
         <SceneThemeContext value={theme}>
+          <SimScrubContext value={scrub}>
           <SceneDirector
             target={sceneKey}
             color={accent}
             origin={origin}
+            center={center}
+            dir={dir}
+            theme={theme}
+            onProgress={onProgress}
+            ready={!scenePending}
             reducedMotion={reducedMotion}
             delay={transitionDelay}
             onPhase={onPhase}
@@ -1048,6 +1399,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
                   highlights={highlights}
                   focus={focus}
                   focusParts={focusParts}
+                  away={awayParts}
                   skinMode={section ? 'hidden' : layers.skin}
                   section={section}
                   accent={accent}
@@ -1063,6 +1415,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
                   detach={detach}
                   muted={muted}
                 />
+                {shown === 'body' && routes.length > 0 && <FlowRoutes routes={routes} still={reducedMotion} />}
                 {shown !== 'body' && SceneComp && insideState && (
                   <Suspense fallback={<ScenePending onChange={setScenePending} />}>
                     <SceneComp key={shownInside} state={insideState} onSelect={insideActions.select} reducedMotion={reducedMotion} params={sceneParams} origin={fromStructure} theme={theme} />
@@ -1078,7 +1431,9 @@ export function Explorer({ route }: { route: ExploreRoute }) {
                     progress={shownLv.scene.kind === 'interior' ? shownLv.scene.progress : 1}
                     wall={shownLv.scene.kind === 'wall'}
                     layers={shownLv.def.wallLayers}
+                    unitLayers={UNIT_LAYERS[shownLv.def.organId]}
                     highlightLayer={shownLv.scene.kind === 'wall' ? shownLv.scene.highlight : undefined}
+                    glowLayer={worldPick?.startsWith('layer:') ? worldPick.slice(6) : undefined}
                     stations={shownLv.def.routes?.[0]?.steps.length}
                     playing
                     reducedMotion={reducedMotion}
@@ -1090,13 +1445,24 @@ export function Explorer({ route }: { route: ExploreRoute }) {
                 )}
                 {shown.startsWith('in:') && LvComp && lvState && (
                   <Suspense fallback={<ScenePending onChange={setScenePending} />}>
+                    <StageDepthContext.Provider value={lvScene?.depth ?? 0}>
                     <LvComp key={shown} state={lvState} onSelect={setPicked} reducedMotion={reducedMotion} params={lvParams} origin={structure} theme={theme} depth={lvScene?.depth ?? 0} />
+                    </StageDepthContext.Provider>
                   </Suspense>
                 )}
               </>
             )}
           </SceneDirector>
+          </SimScrubContext>
+          <LabelAnchors
+            bus={bus}
+            enabled={labelsOn}
+            epoch={labelEpoch}
+            area={{ left: 0, top: labelTop / Math.max(1, vp.height), right: 1 - cover.right / Math.max(1, vp.width), bottom: 1 - cover.bottom / Math.max(1, vp.height) }}
+            translate={translateKey}
+          />
           <CloudAnchor point={cloud && bodyUi ? cloud.point : null} refs={cloudRefs} cover={coverRef} />
+          {sectionClip && slidingPlane && <PlaneSlide plane={slidingPlane} to={sectionClip} instant={reducedMotion} />}
           <CameraProbe rootRef={rootRef} subjectRef={subjectRef} />
         </SceneThemeContext>
         {/* Gerçekçi görünümde vücut sahnesinin kendi sinematik ışıkları da var (BodyScene); genel ışık azalır */}
@@ -1121,11 +1487,32 @@ export function Explorer({ route }: { route: ExploreRoute }) {
         </button>
       )}
 
-      {/* Üst çubuk: gezinme yolu + vücut seçimi + katmanlar */}
+      {/* Üst çubuk: geri + gezinme yolu + vücut seçimi + katmanlar; iç dünyada altında ölçek rayı */}
       {!immersive && (
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 px-4 pt-4 md:gap-3 md:px-6 md:pt-5">
-        {/* Masaüstünde sağ panelin üstüne taşmasın: uzun yol görünür tuval alanında sarılır. */}
-        <div className="min-w-0 flex-1">
+      <div ref={headRef} className={`pointer-events-none absolute inset-x-0 top-0 z-20 ${lv ? (shownKey === 'body' ? 'bg-gradient-to-b from-ink-950/85 via-ink-950/60 to-transparent' : 'bg-gradient-to-b from-ink-950 via-ink-950/85 to-transparent pb-3') : ''}`} style={lv || railView ? { paddingRight: cover.right } : undefined}>
+      <div className="flex items-start gap-2 px-4 pt-4 md:gap-3 md:px-6 md:pt-5">
+        {lv && backAction && (
+          <button
+            type="button"
+            data-testid="level-action"
+            data-action="back"
+            onClick={() => backAction.to && go(routeOf(lv.def, backAction.to))}
+            aria-label={`Geri: ${backAction.sub ?? ''}`}
+            title={`Geri: ${backAction.sub ?? ''}`}
+            className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink-600/70 bg-ink-950/70 text-fg backdrop-blur transition hover:border-ink-500"
+          >
+            <ChevronLeftIcon size={18} />
+            <span className="sr-only">Geri</span>
+          </button>
+        )}
+        {/* Telefonda iç dünyada yalnız organın adı; dokununca bütün yol açılır. */}
+        {lv && phone && !pathOpen ? (
+          <button type="button" onClick={() => setPathOpen(true)} aria-expanded={false} aria-label={`${lv.def.name}: gezinme yolunu göster`} className="pointer-events-auto min-h-11 min-w-0 flex-1 truncate text-center text-[16px] font-semibold text-fg" data-testid="level-name">
+            {lv.level === 'interior' || lv.level === 'region' ? lv.def.name : shortTitle(lv.stage)}
+          </button>
+        ) : (
+        <div className="min-w-0 flex-1 self-center">
+          {/* Masaüstünde sağ panelin üstüne taşmasın: uzun yol görünür tuval alanında sarılır. */}
           <div className="md:max-w-[34rem]">
             <Breadcrumb items={crumbs} accent={accent} />
             {/* Telefonda etiket gezinme yolunun altında akar (uzun yol sarınca üst üste binmesin). */}
@@ -1136,6 +1523,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
             )}
           </div>
         </div>
+        )}
         {bodyUi && (
           <>
             <div className="pointer-events-auto flex rounded-full border border-ink-600/70 bg-ink-950/70 p-0.5 backdrop-blur" role="radiogroup" aria-label="Vücut modeli">
@@ -1194,14 +1582,55 @@ export function Explorer({ route }: { route: ExploreRoute }) {
             setLayersOpen(false);
             setImmersive(true);
           }}
-          className="pointer-events-auto flex items-center rounded-full border border-ink-600/70 bg-ink-950/70 px-3 py-1.5 text-fg-muted backdrop-blur transition hover:text-fg"
+          className={`pointer-events-auto flex shrink-0 items-center justify-center rounded-full border border-ink-600/70 bg-ink-950/70 text-fg-muted backdrop-blur transition hover:text-fg ${lv ? 'h-11 w-11' : 'px-3 py-1.5'}`}
           aria-label="Yalnızca modeli göster"
           title="Yalnızca modeli göster: panelleri gizle (F)"
         >
           <MaximizeIcon size={15} />
         </button>
       </div>
+      {railView && nodes.length > 0 && (
+        <div className="flex justify-center px-4 pt-1.5 md:pt-2">
+          <ScaleRail nodes={nodes} at={railAt} markerRef={markerRef} fillRef={fillRef} disabled={busy} onSelect={(n: RailNode) => n.to && go(routeOf(railView.def, n.to))} />
+        </div>
       )}
+      </div>
+      )}
+
+      {/* Modelin üstünde: etiketler, kişinin sonucu, dalış anlatımı */}
+      <LabelOverlay
+        bus={bus}
+        epoch={labelEpoch}
+        text={labelText}
+        onSelect={onLabel}
+        onOpen={shownKey === 'body' && !section ? openLabel : undefined}
+        selected={labelSelected}
+        weight={labelWeight}
+        viewport={vp}
+        cover={cover}
+        top={labelTop + (cardH ? cardH + 6 : 0)}
+        left={compactLabels ? (phone ? 48 : system && !structure ? 200 : 40) : 0}
+        max={phone ? 9 : 14}
+        visible={labelsOn}
+        pin={showCard && cardH ? { x: (vp.width - cover.right) / 2, y: labelTop + cardH } : null}
+      />
+      {lv && !busy && !immersive && cardLabs.length > 0 && (
+        <div className="pointer-events-none absolute left-0 z-20 flex justify-center" style={{ top: labelTop, right: cover.right }}>
+          <div ref={cardRef}>
+          {showCard ? (
+            <div className="kh-fade-in">
+              <ResultCard labs={cardLabs} index={Math.min(cardIdx, cardLabs.length - 1)} onIndex={setCardIdx} onOpen={(l) => go({ name: 'result', key: l.testKey })} onClose={() => setCardOpen(false)} />
+            </div>
+          ) : (
+            <button type="button" data-testid="result-chip" onClick={() => setCardOpen(true)} className="pointer-events-auto flex min-h-[44px] max-w-[16rem] items-center gap-2 rounded-full border border-ink-600 bg-ink-950/80 px-4 text-[13px] text-fg">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--kh-accent)]" aria-hidden="true" />
+              <span className="truncate">Sonucun · {cardLabs[0]!.name}{cardLabs.length > 1 ? ` +${cardLabs.length - 1}` : ''}</span>
+            </button>
+          )}
+          </div>
+        </div>
+      )}
+      {diving && (lv || inside || railView || shownKey !== 'body') && <DiveOverlay dir={dir} title={diveTitle} text={diveText} counterRef={zoomRef} touch={phone} />}
 
 
       {/* Araç çubuğu ve kesit */}
@@ -1333,23 +1762,55 @@ export function Explorer({ route }: { route: ExploreRoute }) {
         </ContextSheet>
       )}
 
-      {section && !sectionCut && !immersive && (
-        <div className="pointer-events-auto absolute bottom-24 left-4 z-20 max-w-xs rounded-xl border border-ink-600/70 bg-ink-950/80 p-3 text-xs text-fg-muted backdrop-blur md:bottom-6 md:left-6" data-testid="section-note">
-          Bu yapının temel modeli şematik bir çizimdir; kesiti gerçek anatomiyi göstermez. Gerçek iç yapısı (kıkırdaklar, kemikçikler, bez lobları) <strong className="text-fg">Baş-boyun</strong> anatomi paketindedir; paket kapalı ya da henüz yükleniyor.
-          <button type="button" className="mt-1.5 block text-accent underline" onClick={() => go({ name: 'privacy' })}>
-            Anatomi paketleri →
-          </button>
-        </div>
-      )}
       {lv && !immersive && (
-        <LevelDock view={lv} actions={lvActions} onAction={(a: LevelAction) => a.to && go(routeOf(lv.def, a.to))} accent={accent} onSize={onCover} view2={canSection ? { schematic: schematicInside, onToggle: () => setSchematicOf(schematicInside ? null : lv.def.organId) } : null} personal={lvPersonal} label={lvLabel} busy={busy} picked={pickedInfo} personal3D={lvPersonal3D} />
+        <LevelDock
+          view={lv}
+          actions={lvActions.filter((a) => a.id !== 'back')}
+          onAction={(a: LevelAction) => a.to && go(routeOf(lv.def, a.to))}
+          accent={accent}
+          onSize={onCover}
+          view2={canSection ? { schematic: schematicInside, onToggle: () => setSchematicOf(schematicInside ? null : lv.def.organId) } : null}
+          personal={lvPersonal}
+          label={lvLabel}
+          busy={busy}
+          diving={diving}
+          picked={pickedInfo}
+          onUnpick={unpick}
+          headline={live ? { title: live.title, text: live.text } : null}
+          hint={timeline ? null : sectionCut && tapRoutes ? 'Bir noktaya dokun: adı açılsın, akış o yoldan geçsin.' : 'Bir noktaya dokun: adı ve görevi açılsın.'}
+          timeline={
+            timeline && !busy && shownKey === sceneKey ? (
+              <TimelineBar
+                key={`${lv.def.organId}:${lv.idx}`}
+                tl={timeline}
+                scene={lvScene!.id}
+                start={timeline.kind === 'beat' ? 0 : (lvScene!.stage + 0.02) / timeline.segments.length}
+                scrub={scrub}
+                autoplay={!reducedMotion}
+                onSegment={onSegment}
+                onPlaying={setTlPlaying}
+              />
+            ) : null
+          }
+          note={
+            section && !sectionCut ? (
+              <div className="mt-2 rounded-xl border border-ink-600/70 p-3 text-[12.5px] text-fg-muted" data-testid="section-note">
+                Bu yapının temel modeli şematik bir çizimdir; kesiti gerçek anatomiyi göstermez. Gerçek iç yapısı (kıkırdaklar, kemikçikler, bez lobları) <strong className="text-fg">Baş-boyun</strong> anatomi paketindedir; paket kapalı ya da henüz yükleniyor.
+                <button type="button" className="mt-1 block min-h-8 text-accent underline" onClick={() => go({ name: 'privacy' })}>
+                  Anatomi paketleri →
+                </button>
+              </div>
+            ) : null
+          }
+          personal3D={lvPersonal3D}
+        />
       )}
 
       {cloudData && bodyUi && <OrganCloud data={cloudData} refs={cloudRefs} accent={accent} onClose={() => setCloud(null)} />}
 
       <Tooltip ref={tooltipRef} />
 
-      {scenePending && (shownInside || shownKey.startsWith('in:')) && (
+      {scenePending && !diving && (shownInside || shownKey.startsWith('in:')) && (
         <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex justify-center md:right-[26rem]" role="status" aria-live="polite">
           <div className="flex items-center gap-2 rounded-full border border-ink-600/70 bg-ink-950/80 px-4 py-2 backdrop-blur">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" aria-hidden="true" />
@@ -1405,6 +1866,19 @@ export function Explorer({ route }: { route: ExploreRoute }) {
 }
 
 /** Oda ışığı ortamı (ağ isteği yok; sahne içinde üretilir). */
+/** Kesit düzlemini hedefine yumuşakça kaydırır (malzemeler aynı düzlem nesnesini kullanır). */
+function PlaneSlide({ plane, to, instant }: { plane: Plane; to: Plane; instant: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => invalidate(), [to, invalidate]);
+  useFrame((_, dt) => {
+    const d = to.constant - plane.constant;
+    if (d === 0) return;
+    plane.constant = instant || Math.abs(d) < 1e-5 ? to.constant : plane.constant + d * (1 - Math.exp(-Math.min(dt, 0.1) * 6));
+    invalidate();
+  });
+  return null;
+}
+
 /**
  * Kamera ve kadraj durumunu kök öğeye yazar (uçtan uca testler gerçek kamera hareketini ve ekrana sığmayı
  * denetler): data-camera = konum|hedef|görüş açısı; data-camera-moving; data-subject = kadrajdaki nesnenin

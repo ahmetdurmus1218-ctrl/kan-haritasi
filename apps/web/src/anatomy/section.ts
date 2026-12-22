@@ -22,9 +22,28 @@ interface SectionSpec {
 
 const SPECS: Record<string, SectionSpec> = {
   brain: { kind: 'sagittal', offset: 0.01, view: [90, 8] },
-  'spinal-cord': { kind: 'sagittal', view: [90, 5] },
+  'spinal-cord': { kind: 'sagittal', offset: 0.24, view: [90, 5] },
   eyes: { kind: 'horizontal', view: [0, 72] },
-  heart: { kind: 'frontal', offset: 0.04, view: [8, 12] },
+  heart: { kind: 'frontal', offset: 0.09, view: [8, 12] },
+  // Öne uzanan bölümler kesitte bütünüyle silinmesin: düzlem öne alınır, bölüm ortasından açılır
+  stomach: { kind: 'frontal', offset: 0.14 },
+  pancreas: { kind: 'frontal', offset: 0.36 },
+  liver: { kind: 'frontal', offset: 0.2 },
+  'large-intestine': { kind: 'frontal', offset: 0.28 },
+  aorta: { kind: 'frontal', offset: 0.3 },
+  airways: { kind: 'frontal', offset: 0.16 },
+  'carotid-arteries': { kind: 'frontal', offset: 0.24 },
+  'coronary-arteries': { kind: 'frontal', offset: 0.24 },
+  'pulmonary-vessels': { kind: 'frontal', offset: 0.18 },
+  'abdominal-vessels': { kind: 'frontal', offset: 0.16 },
+  'renal-vessels': { kind: 'frontal', offset: 0.14 },
+  adrenals: { kind: 'frontal', offset: 0.1 },
+  'fallopian-tubes': { kind: 'frontal', offset: 0.16 },
+  // Öne ya da arkaya eğik orta hat organları: ders kitaplarındaki gibi yandan (sagital) kesit
+  uterus: { kind: 'sagittal', offset: 0.035, view: [80, 8] },
+  vagina: { kind: 'sagittal', view: [80, 8] },
+  prostate: { kind: 'sagittal', offset: -0.01, view: [80, 8] },
+  breasts: { kind: 'sagittal', view: [75, 8] },
   pituitary: { kind: 'sagittal', view: [90, 5] },
   hypothalamus: { kind: 'sagittal', view: [90, 5] },
   pineal: { kind: 'sagittal', view: [90, 5] },
@@ -37,15 +56,31 @@ export function sectionSpec(structure: string): Required<SectionSpec> {
   return { kind, offset: s?.offset ?? 0, view };
 }
 
-/** Kesit düzlemi: düzlemin kameraya bakan tarafı kesilir. */
-export function sectionPlane(structure: string, box: Box3): Plane {
-  const { kind, offset } = sectionSpec(structure);
+/** Önden kesitte, basamağın bölümü düzlemin arkasında bütün kalmışsa düzlemin ona çekildiği içi boş yapılar. */
+const HOLLOW = new Set(['urinary-tract', 'gallbladder']);
+
+/**
+ * Kesit düzlemi: düzlemin kameraya bakan tarafı kesilir. focus: basamağın anlattığı bölümün kutusu — bölüm
+ * kesitle bütünüyle silinecekse düzlem onun ortasına kayar, böylece anlatılan yer her zaman görünür.
+ */
+export function sectionPlane(structure: string, box: Box3, focus?: Box3 | null, shift?: number): Plane {
+  const { kind, offset: usual } = sectionSpec(structure);
+  const offset = shift ?? usual;
   const c = box.getCenter(new Vector3());
   const s = box.getSize(new Vector3());
   // three.js: n·p + d < 0 olan noktalar kırpılır
-  if (kind === 'sagittal') return new Plane(new Vector3(-1, 0, 0), c.x + s.x * offset); // +X kişinin solu → sol yarı gider
-  if (kind === 'horizontal') return new Plane(new Vector3(0, -1, 0), c.y + s.y * offset); // üst yarı gider
-  return new Plane(new Vector3(0, 0, -1), c.z + s.z * offset); // ön yarı gider
+  const at = (axis: 'x' | 'y' | 'z') => {
+    const d = c[axis] + s[axis] * offset;
+    if (!focus || focus.isEmpty()) return d;
+    const lo = focus.min[axis];
+    const hi = focus.max[axis];
+    const open = lo + (hi - lo) * 0.58;
+    if (d < lo + (hi - lo) * 0.35) return open;
+    return HOLLOW.has(structure) && d > lo + (hi - lo) * 0.8 ? open : d;
+  };
+  if (kind === 'sagittal') return new Plane(new Vector3(-1, 0, 0), at('x')); // +X kişinin solu → sol yarı gider
+  if (kind === 'horizontal') return new Plane(new Vector3(0, -1, 0), at('y')); // üst yarı gider
+  return new Plane(new Vector3(0, 0, -1), at('z')); // ön yarı gider
 }
 
 /** Tüm vücuda yayılan yapılar: kesitle "içine girmek" anlamsız (iskelet, kaslar, deri, sinirler, damar ağları). */
@@ -80,7 +115,35 @@ const INTERIOR_PARTS: Record<string, string[]> = {
   'ic.tongue': ['tongue'],
   'ic.pharynx': ['pharynx'],
   'ic.parathyroid': ['parathyroid'],
+  'urinary-tract.renal-pelvis': ['renal-pelvis', 'calyces'],
+  'urinary-tract.ureter': ['ureter'],
+  'urinary-tract.bladder': ['bladder', 'trigone', 'bladder-neck'],
+  'urinary-tract.urethra': ['urethra', 'bladder-neck'],
+  'airways.trachea': ['trachea', 'tracheal-rings'],
+  'airways.main-bronchi': ['carina', 'main-bronchi', 'bronchial-cartilage'],
+  'airways.bronchioles': ['segmental-bronchi', 'lobar-bronchi'],
+  'small-intestine.duodenum': ['duodenum'],
+  'small-intestine.jejunum': ['jejunum'],
+  'small-intestine.ileum': ['ileum'],
+  'large-intestine.rectum': ['rectum'],
+  'ic.anal-canal': ['rectum'],
+  'gallbladder.bile-ducts': ['bile-ducts'],
+  'ic.pancreatic-ducts': ['ducts'],
+  'ic.atrium': ['right-atrium', 'left-atrium'],
+  'ic.ventricle': ['right-ventricle', 'left-ventricle', 'septum'],
+  'heart.valves': ['tricuspid', 'mitral', 'aortic-valve', 'pulmonary-valve'],
+  'uterus.cervix': ['cervix'],
+  'eyes.retina': ['retina', 'macula', 'optic-disc'],
+  'ear.canal': ['auricle', 'eardrum'],
+  'ear.eardrum': ['eardrum', 'ossicles'],
+  'ear.middle': ['ossicles', 'eardrum'],
+  'ear.cochlea': ['cochlea'],
+  'ear.vestibule': ['vestibule', 'canals'],
+  'ic.vas-deferens': ['vas-deferens'],
 };
+/** İnce borular ortadan kesilince parçalanır: düzlem öne alınır, yalnız ön yüzleri açılır. */
+const INTERIOR_OFFSET: Record<string, number> = { 'urinary-tract.ureter': 0.44, 'urinary-tract.renal-pelvis': 0.3 };
+export const interiorOffset = (interiorId: string): number | undefined => INTERIOR_OFFSET[interiorId];
 /** Bir yapının bölümünde geçen iç dünya mı (ör. gırtlak): kesit ve kamera o bölüme göre. */
 export function interiorParts(interiorId: string): string[] {
   return INTERIOR_PARTS[interiorId] ?? [];

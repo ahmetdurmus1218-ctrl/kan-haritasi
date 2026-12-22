@@ -3,7 +3,7 @@ import { INTERIORS, interiorById } from '@kh/analysis';
 import { structureById } from '@kh/catalog';
 import { INSIDE } from '../explore/inside/registry';
 import { INSIDE_CONTENT } from '../explore/inside/content';
-import { LEVEL_DEPTH, levelActions, levelCrumbs, levelView, resolveScenes, structureOfInterior } from '../explore/interiorNav';
+import { LEVEL_DEPTH, levelActions, levelCrumbs, levelView, resolveScenes, stageIsMapped, structureOfInterior } from '../explore/interiorNav';
 
 const def = (id: string) => interiorById(id)!;
 const ids = (id: string) => def(id).stages.map((s) => s.id);
@@ -57,9 +57,46 @@ describe('İçine gir — kademeli 3B gezinme seviyeleri', () => {
     expect(sc('colonocyte').selected).toBe('kriptler');
     // ince bağırsakta villus sahnesinin aşamaları ilerler (genel → enterosit → emilim)
     const si = def('small-intestine');
-    const vs = (s: string) => levelView(si, si.stages.findIndex((x) => x.id === s)).scene as { id: string; stage: number };
-    expect(vs('villus').stage).toBeGreaterThan(vs('mucosa').stage);
+    const vs = (s: string) => levelView(si, si.stages.findIndex((x) => x.id === s)).scene as { id: string; stage: number; depth: number };
+    expect(vs('villus').depth).toBeGreaterThan(vs('mucosa').depth);
     expect(vs('enterocyte').stage).toBeGreaterThan(vs('villus').stage);
+    expect(vs('transport').stage).toBeGreaterThan(vs('enterocyte').stage);
+  });
+
+  it('basamak, sahnenin kendisini anlatan aşamasını gösterir (Sinaps → sinaps, Miyelin → miyelin…)', () => {
+    const shows = (organ: string, stage: string) => {
+      const d = def(organ);
+      const sc = levelView(d, d.stages.findIndex((x) => x.id === stage)).scene as { id: 'noron'; stage: number; selected: string | null };
+      return `${sc.id}: ${INSIDE_CONTENT[sc.id]!.stages[sc.stage]!.title}`;
+    };
+    for (const o of ['brain', 'ic.cerebral-cortex', 'brain.frontal', 'brain.parietal', 'brain.temporal', 'brain.occipital', 'brain.insula']) expect(shows(o, 'synapse'), o).toBe('noron: Sinaps');
+    for (const o of ['brain.white-matter', 'nerves', 'brain.corpus-callosum']) expect(shows(o, 'myelin'), o).toBe('noron: Miyelin ve sıçramalı iletim');
+    expect(shows('sub.synapse', 'transmitter')).toBe('noron: Sinaps');
+    expect(shows('stomach', 'parietal')).toContain('Asit salgısı');
+    expect(shows('stomach', 'intrinsic-factor')).toContain('İç faktör');
+    expect(shows('kidneys', 'henle')).toContain('Geri emilim');
+    expect(shows('kidneys', 'podocyte')).toContain('Süzme');
+    expect(shows('liver', 'bile')).toContain('Safra');
+    expect(shows('lungs', 'type2')).toContain('Sürfaktan');
+    expect(shows('eyes', 'phototransduction')).toContain('Fototransdüksiyon');
+    expect(shows('ear', 'hair-cell')).toContain('Tüy hücreleri');
+    expect(shows('skeletal-muscle', 'actin-myosin')).toContain('Kayan filamentler');
+    expect(shows('heart', 'atp')).toContain('ATP');
+    expect(shows('ic.capillary', 'endothelial-cell')).not.toContain('Kan örneği');
+  });
+
+  it('eğitsel sahne kullanan her basamağın eşleşmesi açıkça tanımlı; vurgulanan nesne sahnede var; art arda iki basamak aynı görüntü değil', () => {
+    for (const d of INTERIORS) {
+      const scenes = resolveScenes(d);
+      scenes.forEach((s, i) => {
+        if (s.kind !== 'inside' || INSIDE[s.id].kind === 'atlas' || s.id === 'hucre') return;
+        const at = `${d.organId}/${d.stages[i]!.id} → ${s.id}`;
+        expect(stageIsMapped(d.organId, d.stages[i]!.id, s.id), at).toBe(true);
+        if (s.selected) expect(INSIDE_CONTENT[s.id]!.objects[s.selected], `${at} ${s.selected}`).toBeDefined();
+        const p = scenes[i - 1];
+        if (p?.kind === 'inside') expect(`${p.id}${p.stage}${p.selected}${p.depth}`, at).not.toBe(`${s.id}${s.stage}${s.selected}${s.depth}`);
+      });
+    }
   });
 
   it('organın içindeyken yalnızca o seviyenin eylemleri (en fazla 5), bütün ağaç listelenmez; organdan duvara/hücreye "İlerle" yok', () => {
