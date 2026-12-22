@@ -1207,8 +1207,13 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     let b = structure ? boxes.get(structure) : undefined;
     if (sectionPart) {
       const pb = new Box3();
-      for (const p of allParts) if (sectionPart.has(p.id)) pb.union(p.box);
+      for (const p of allParts) if (sectionPart.has(p.id)) pb.union(structure && paired(structure, lvOrgan) ? leftHalf(p) : p.box);
       if (!pb.isEmpty()) b = pb;
+    } else if (section && structure && PAIRED.has(structure)) {
+      // Çift organın kesitinde kadraj tek organa kurulur
+      const one = new Box3();
+      for (const p of allParts) if (p.structure === structure) one.union(leftHalf(p));
+      if (!one.isEmpty()) b = one;
     }
     const sp = b ? b.getBoundingSphere(new Sphere()) : null;
     subjectRef.current = sp ? { center: sp.center.toArray() as [number, number, number], radius: sp.radius } : null;
