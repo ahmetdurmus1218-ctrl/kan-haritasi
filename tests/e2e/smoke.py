@@ -70,9 +70,8 @@ with sync_playwright() as p:
     check(page.get_by_text("Çevrimdışı Mod").count() >= 1, "masaüstü: çevrimdışı mod göstergesi")
     page.set_viewport_size({"width": 390, "height": 844})
     mobile = [x.strip() for x in page.locator("nav.safe-bottom").locator("a, button").all_text_contents() if x.strip()]
-    check(mobile == ["Ana Ekran", "Sistemler", "Dosya Yükle", "Sonuçlar", "Ayarlar"], f"mobil alt gezinme: Ana Ekran · Sistemler · (+) · Sonuçlar · Ayarlar ({mobile})")
-    sections = [x.strip() for x in page.locator("nav[aria-label='Bölümler'] a").all_inner_texts() if x.strip()]
-    check(sections == ["Ana Ekran", "Laboratuvar", "Analizler", "Raporlar", "Serüven"], f"mobil bölümler ({sections})")
+    check(mobile == ["Ana Ekran", "Vücut", "Dosya Yükle", "Sonuçlar", "Menü"], f"mobil alt gezinme: Ana Ekran · Vücut · (+) · Sonuçlar · Menü ({mobile})")
+    check(page.locator("nav:visible").count() == 1, "telefonda tek gezinme çubuğu")
     page.goto(URL + "#/goruntuler")
     page.get_by_role("heading", name="Görüntüler").wait_for()
     page.get_by_test_id("no-images").wait_for(state="attached", timeout=30000)
@@ -185,12 +184,15 @@ with sync_playwright() as p:
     check(counts == {"blobs": 1, "records": 1}, f"silinen belgenin gövdesi ve kaydı gitti {counts}")
 
     # Gizlilik ekranı
-    page.get_by_role("link", name="Gizlilik").click()
-    page.get_by_text("Verilerin nerede ve nasıl duruyor").wait_for()
+    page.locator("nav.safe-bottom").get_by_role("button", name="Menü").click()
+    page.get_by_test_id("menu-sheet").get_by_role("button", name="Ayarlar ve Gizlilik").click()
+    page.get_by_role("heading", name="Ayarlar", exact=True).wait_for()
+    page.get_by_text("Verilerin yalnızca bu cihazda, şifreli durur.").wait_for()
     page.screenshot(path=SHOTS / "08-gizlilik.png", full_page=True)
 
     # Kilitle → yanlış parola → doğru parola
-    page.get_by_role("button", name="Kilitle").click()
+    page.locator("nav.safe-bottom").get_by_role("button", name="Menü").click()
+    page.get_by_test_id("menu-sheet").get_by_role("button", name="Kilitle").click()
     page.get_by_text("Kasa kilitli").wait_for()
     page.fill("#unlock", "yanlis-parola-000")
     page.get_by_role("button", name="Kilidi aç").click()
@@ -198,7 +200,7 @@ with sync_playwright() as p:
     page.screenshot(path=SHOTS / "09-kilit-yanlis.png")
     page.fill("#unlock", PASS)
     page.get_by_role("button", name="Kilidi aç").click()
-    page.get_by_text("Verilerin nerede ve nasıl duruyor").wait_for(timeout=20000)
+    page.get_by_role("heading", name="Ayarlar", exact=True).wait_for(timeout=20000)
     check(True, "kilit aç / yanlış parola reddi")
 
     # Masaüstü görünüm

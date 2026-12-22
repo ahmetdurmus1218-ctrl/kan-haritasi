@@ -100,6 +100,11 @@ her konu için **neresi**, **ne demek**, **ne yapmalıyım** → **doktor için 
   kayıtlı sonuçtan gelir. Başta gösterilen değer, başlığın anlattığı değerdir; acil düzeydeki değer hep öne geçer.
 - Teşhis koymaz, ilaç önermez. Işık, konunun ilgili olduğu organı gösterir; hastalığın yerini değil. Hareketli
   hücre sahneleri genel çizimdir. Metinleri bir hekim gözden geçirmedi.
+- **MR/BT, röntgen, ultrason, endoskopi raporu** da aynı ekranda anlatılır (`apps/web/src/lib/imagingStory.ts`): kaynak
+  yalnızca raporun cümleleridir ve her konuda aynen gösterilir; görüntünün kendisi yorumlanmaz. 3B'de raporda adı geçen
+  omur seviyesi, lob ya da taraf boyanır. Modelde ayrı parçası olmayan yer (üst çene sinüsü) için içinde bulunduğu
+  kemik gösterilir ve bu yazılır. Uygulamanın anlayamadığı cümle "normal" sayılmaz, ayrıca listelenir. Ölçüler
+  1 TL'nin yanında aynı ölçekte çizilir.
 - "Sesli dinle" telefonun kendi seslendirme motorunu kullanır ve yalnızca **indirilmiş, internetsiz** Türkçe sesi
   seçer (`Speaker.kt`); böyle bir ses yoksa nasıl ekleneceğini yazar.
 - Onay ekranında yalnızca şüpheli okunan satırlar açık gelir; net okunanlar tek satırdır, dokununca düzeltilir.
@@ -385,6 +390,7 @@ Olmayan veya bağlanmamış her şey arayüzde açıkça yazar: harici yapay zek
 - **Uçtan uca (gerçek Chromium, CI'da her gönderimde):**
   - `tests/e2e/smoke.py`: kasa, belgeler, görüntüleyici, indirme, silme, kilit.
   - `tests/e2e/flow.py`: PDF ve fotoğraf okuma, onay, sonuçlar, renk kabulü (90/91: yüksek LDL adı ve değeri aynı tonda, düşük ferritin mavi, normal glukoz nötr; pankreas sayfasında trigliserid adı/değeri/▲ aynı tonda), vücutta göster, simülasyon, nesne seçimi, Esc ile dönüş.
+  - `tests/e2e/imagestory.py`: MR/BT raporunun anlatımı — bel, göğüs (acil ifade), beyin: konu, ışıklı parça, alıntı, ölçü, doktor sayfası.
   - `tests/e2e/story.py`: Bana anlat — onay → özet → her konunun 3 adımı → doktor sayfası; ses, kaydırma, acil değer (`KH_CRITICAL=1`), telefon/küçük/yatay/masaüstü (`KH_VIEW`).
   - `tests/e2e/data.py`: zaman çizelgesi, şifreli yedek → yeni kasaya geri yükleme, ZIP doğrulaması.
   - `tests/e2e/brainmap.py` (**telefon, 390×844**): MR fotoğrafında bölge/bulgu uydurulmaz (okuma yolu gösterilir, asimetri kapalı teknik bölümde); rapor cümlesi → `#/cumle` adım adım ve sonraki cümle; Özet'te beyin raporu kartı; hekime götür; beyin MR raporu → Beyin haritası (sinüs cümlesi beyne yazılmaz, alın lobu "dikkat") → "her iki" bulgusu tek yarıküreye yazılmaz → 7 adım → alın lobunun iç dünyasında "Benim verim"; haritadaki 20 bölgenin her birinin iç dünyası açılır; yatay taşma ve dış istek yok.

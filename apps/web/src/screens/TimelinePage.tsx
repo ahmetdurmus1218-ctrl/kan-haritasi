@@ -1,3 +1,4 @@
+import { DataTabs } from '../components/DataTabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ResultStatus, STATUS_LABEL, formatNumber } from '@kh/catalog';
 import { go } from '../state/router';
@@ -66,6 +67,7 @@ export function TimelinePage({ testKey }: { testKey?: string }) {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8 md:py-10">
+      <DataTabs active="timeline" />
       <div className="mb-6">
         <h1 className="text-3xl font-semibold tracking-tight">Zamanım</h1>
         <p className="mt-1.5 text-sm text-fg-muted">

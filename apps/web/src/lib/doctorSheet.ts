@@ -5,20 +5,24 @@ export interface DoctorSheetData {
   sex?: string | undefined;
   rows: { name: string; value: string; range: string; dir: 'high' | 'low'; critical: boolean; check: boolean }[];
   questions: string[];
+  /** MR/BT raporu: tablo yerine rapordan alıntılar. */
+  quotes?: { where: string; text: string; note?: string }[];
+  title?: string;
+  foot?: string;
 }
 
-const FOOT = 'Kan Haritası ile kişinin kendi raporundan hazırlandı. Teşhis değildir; asıl belge laboratuvar raporudur.';
+export const SHEET_FOOT = 'Kan Haritası ile kişinin kendi raporundan hazırlandı. Teşhis değildir; asıl belge laboratuvar raporudur.';
 
 export function doctorSheetText(d: DoctorSheetData): string {
   const head = [d.date, d.lab, d.sex].filter(Boolean).join(' · ');
   return [
-    'Aralık dışındaki sonuçlarım',
+    d.title ?? 'Aralık dışındaki sonuçlarım',
     ...(head ? [head] : []),
     '',
-    ...(d.rows.length ? d.rows.map((r) => `${r.dir === 'high' ? '▲' : '▼'} ${r.name}: ${r.value} (aralık ${r.range})${r.critical ? ' · acil düzey' : ''}${r.check ? ' · okuma şüpheli' : ''}`) : ['Aralık dışında sonuç yok.']),
+    ...(d.quotes ? (d.quotes.length ? d.quotes.map((q) => `• ${q.where}: “${q.text}”${q.note ? ` (${q.note})` : ''}`) : ['Raporda dikkat çeken bir cümle seçilmedi.']) : d.rows.length ? d.rows.map((r) => `${r.dir === 'high' ? '▲' : '▼'} ${r.name}: ${r.value} (aralık ${r.range})${r.critical ? ' · acil düzey' : ''}${r.check ? ' · okuma şüpheli' : ''}`) : ['Aralık dışında sonuç yok.']),
     ...(d.questions.length ? ['', 'Sormak istediklerim:', ...d.questions.map((q) => `• ${q}`)] : []),
     '',
-    FOOT,
+    d.foot ?? SHEET_FOOT,
   ].join('\n');
 }
 
@@ -61,10 +65,20 @@ export async function drawDoctorSheet(d: DoctorSheetData): Promise<Uint8Array<Ar
       c.fillStyle = color;
       c.fillRect(PAD, at, W - PAD * 2, 2);
     };
-    y = block('Aralık dışındaki sonuçlarım', PAD, W - PAD * 2, 44, 650, '#1d2430') + 6;
+    y = block(d.title ?? 'Aralık dışındaki sonuçlarım', PAD, W - PAD * 2, 44, 650, '#1d2430') + 6;
     const head = [d.date, d.lab, d.sex].filter(Boolean).join(' · ');
     if (head) y = block(head, PAD, W - PAD * 2, 26, 400, '#566072') + 14;
-    if (d.rows.length) {
+    if (d.quotes) {
+      for (const q of d.quotes) {
+        y = block(q.where, PAD, W - PAD * 2, 28, 650, '#1d2430');
+        y = block(`“${q.text}”`, PAD, W - PAD * 2, 27, 400, '#1d2430');
+        if (q.note) y = block(q.note, PAD, W - PAD * 2, 22, 400, '#8a4b00');
+        y -= 10;
+        rule(y, '#e3e2dc');
+        y += 42;
+      }
+      if (!d.quotes.length) y = block('Raporda dikkat çeken bir cümle seçilmedi.', PAD, W - PAD * 2, 28, 400, '#1d2430');
+    } else if (d.rows.length) {
       (['Test', 'Sonuç', 'Aralık'] as const).forEach((h, i) => block(h, cols[i]!, 260, 22, 500, '#566072'));
       y += 14;
       rule(y, '#b9bdc6');
@@ -82,7 +96,7 @@ export async function drawDoctorSheet(d: DoctorSheetData): Promise<Uint8Array<Ar
       y = block('Sormak istediklerim', PAD, W - PAD * 2, 34, 650, '#1d2430', y + 34) + 8;
       for (const q of d.questions) y = block(`• ${q}`, PAD, W - PAD * 2, 27, 400, '#1d2430') + 8;
     }
-    return block(FOOT, PAD, W - PAD * 2, 21, 400, '#566072', y + 34) + PAD / 2;
+    return block(d.foot ?? SHEET_FOOT, PAD, W - PAD * 2, 21, 400, '#566072', y + 34) + PAD / 2;
   };
   const canvas = document.createElement('canvas');
   canvas.width = W;

@@ -15,7 +15,7 @@ import { ReportSteps } from '../components/ReportSteps';
 import { TONE, TONE_VAR, type Tone } from '../lib/tone';
 import { BodyIcon, BrainIcon, ChevronRightIcon, PlusIcon } from '../components/icons';
 
-const STATUS_TONE: Record<RegionStatus, Tone | null> = { attention: 'attention', uncertain: 'uncertain', normal: 'normal', 'not-assessed': 'not-assessed', none: null };
+const STATUS_TONE: Record<RegionStatus, Tone | null> = { attention: 'attention', uncertain: 'uncertain', normal: 'normal', 'not-assessed': 'not-assessed', unclear: 'not-assessed', none: null };
 const name = (id: string) => (id === 'brain' ? 'Beyin (genel)' : (GRAPH.node(id)?.nameTr ?? id));
 
 function StatusChip({ status }: { status: RegionStatus }) {

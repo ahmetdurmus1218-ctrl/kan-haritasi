@@ -3,26 +3,25 @@
  *   özet → her konu için 1 Neresi? · 2 Ne demek? · 3 Ne yapmalıyım? → hekim için tek sayfa
  * Metinler `@kh/analysis` story modülünden (kurallı, hazır cümleler), sayılar yalnızca kayıtlı sonuçtan gelir.
  */
-import { type ReactNode, type TouchEvent, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CRITICAL_ADVICE, type Finding, type ResultStatus, type Sex, formatNumber, structureById } from '@kh/catalog';
 import { STORY_TOP, type StoryTopic, plainDeviation, storySummary, storyTopics } from '@kh/analysis';
-import { AlertIcon, ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon, SpinnerIcon, XIcon } from '../components/icons';
+import { AlertIcon, ChevronRightIcon, SpinnerIcon } from '../components/icons';
+import { AskAndUrgent, Body, NumberLine, StoryShell, Title } from '../components/StoryShell';
 import type { StoryView } from '../components/StoryStage';
 import { Banner } from '../components/ui';
 import type { StructureHighlight } from '../anatomy/highlight';
 import { bodyFor } from '../lib/bodyChoice';
-import { doctorSheetText, drawDoctorSheet } from '../lib/doctorSheet';
 import { formatDate } from '../lib/format';
 import { interpretSeries, useSex } from '../lib/interpretation';
 import { type StoredOther, type StoredResult, needsVerification, unitLabel } from '../lib/reports';
-import { shareOrCopy } from '../lib/share';
-import { useSpeech } from '../lib/speech';
 import { type TestSeries, buildOthers, buildSeries, reportDate, useReports } from '../lib/useReports';
-import { platform } from '../platform';
+import { DoctorSheetView } from '../components/DoctorSheetView';
+import { type ImagingStudy, useImagingStudies } from '../lib/imagingStudies';
+import { studyTitle } from '../lib/imaging';
+import { ImagingStory } from './ImagingStory';
 import { type Route, go, hrefFor } from '../state/router';
 import { useSetting } from '../state/settings';
-
-const StoryStage = lazy(() => import('../components/StoryStage'));
 
 type Facts = Map<string, { result: StoredResult; fileId: string }>;
 
@@ -43,6 +42,7 @@ const limitText = (r: StoredResult) =>
 
 export function StoryPage({ file, topic: topicId, step }: { file?: string | undefined; topic?: string | undefined; step: number }) {
   const { reports, error } = useReports();
+  const studies = useImagingStudies();
   const sex = useSex();
   const data = useMemo(() => {
     if (!reports) return null;
@@ -57,16 +57,21 @@ export function StoryPage({ file, topic: topicId, step }: { file?: string | unde
   }, [reports, file, sex]);
 
   if (error) return <Notice text="Sonuçların okunamadı. Uygulamayı kilitleyip yeniden açmayı dene." />;
-  if (!data)
+  if (!data || !studies)
     return (
       <div className="flex h-full items-center justify-center gap-2 text-sm text-fg-muted">
         <SpinnerIcon size={16} /> Sonuçların hazırlanıyor…
       </div>
     );
+  const study = file ? studies.find((x) => x.head.id === file || x.files.some((f) => f.id === file)) : undefined;
+  // Dosyada onaylı tahlil yoksa ve görüntüleme belgesiyse MR/BT anlatımı; tahlil hiç yoksa en yeni okunmuş rapor
+  const labs = data.series.length + data.others.length > 0;
+  const readable = study ?? (file || labs ? undefined : studies.find((x) => x.findings.length > 0));
+  if (!labs && readable) return <ImagingStory key={readable.key} study={readable} topic={topicId} step={step} />;
   if (!data.series.length && !data.others.length) return <Notice text="Anlatılacak onaylı bir sonuç yok. Önce tahlilini yükle ve okunan değerleri onayla." />;
   const topic = data.topics.find((t) => t.id === topicId);
-  if (topicId === 'doktor') return <DoctorSheet file={file} data={data} sex={sex} />;
-  return <Story file={file} data={data} topic={topic} step={topic ? step : 0} sex={sex} />;
+  if (topicId === 'doktor') return <DoctorSheet file={file} data={{ ...data, studies: [] }} sex={sex} />;
+  return <Story file={file} data={{ ...data, studies: file ? [] : studies }} topic={topic} step={topic ? step : 0} sex={sex} />;
 }
 
 export interface StoryData {
@@ -77,6 +82,8 @@ export interface StoryData {
   facts: Facts;
   date: string | undefined;
   lab: string | undefined;
+  /** Anlatılabilecek MR/BT gibi raporlar (tüm sonuçların özetinde bağlantı olarak). */
+  studies: ImagingStudy[];
 }
 
 function Notice({ text }: { text: string }) {
@@ -117,123 +124,29 @@ function Story({ file, data, topic, step, sex }: { file?: string | undefined; da
   const special = (topic ? [topic] : topics).map((t) => t.structure).find((s) => structureById.get(s)?.sex);
   const body = bodyFor(special, bodyPref, sex);
 
-  const text = useRef<HTMLDivElement>(null);
-  const speech = useSpeech(`${topic?.id ?? 'ozet'}/${step}`);
-  useEffect(() => {
-    text.current?.scrollTo(0, 0);
-    text.current?.focus({ preventScroll: true });
-  }, [topic?.id, step]);
-
-  // Yazı alanında sağa/sola kaydırma: önceki/sonraki adım (3B alanda sürükleme modeli döndürür)
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const touchStart = (e: TouchEvent) => {
-    const t = e.touches[0];
-    start.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
-  };
-  const touchEnd = (e: TouchEvent) => {
-    const a = start.current;
-    const b = e.changedTouches[0];
-    start.current = null;
-    if (!a || !b) return;
-    const dx = b.clientX - a.x;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(b.clientY - a.y) * 1.8) return;
-    const to = dx < 0 ? forward : backward;
-    if (to) go(to);
-  };
-
-  const spoken = () => (text.current ? [...text.current.querySelectorAll<HTMLElement>('[data-say]')].map((e) => e.dataset.say || e.innerText).join('. ').replace(/\s+/g, ' ').replace(/([.!?:])\./g, '$1') : '');
-  const stageHidden = step === 3;
-
   return (
-    <div className="flex h-full min-h-0 flex-col bg-ink-950" data-testid="story" data-topic={topic?.id ?? ''} data-step={step}>
-      <header className="flex shrink-0 items-center gap-3 px-3 pt-2">
-        {backward ? (
-          <a href={hrefFor(backward)} className="icon-btn h-11 w-11" aria-label="Geri">
-            <ChevronLeftIcon size={20} />
-          </a>
-        ) : (
-          <span className="w-2" />
-        )}
-        {topic ? (
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="flex gap-1.5" role="img" aria-label={`Adım ${step} / 3`}>
-              {[1, 2, 3].map((n) => (
-                <i key={n} className={`h-1 w-5 rounded-full min-[380px]:w-7 ${n <= step ? 'bg-accent' : 'bg-ink-600'}`} />
-              ))}
-            </span>
-            <span className="truncate text-sm text-fg-muted">
-              {topic.short} · {index + 1}/{topics.length}
-            </span>
-          </div>
-        ) : (
-          <h1 className="min-w-0 flex-1 truncate text-[16px] font-semibold">{file ? 'Raporunun özeti' : 'Sonuçlarının özeti'}</h1>
-        )}
-        <button type="button" className="icon-btn h-11 w-11" aria-label="Kapat" onClick={() => go(topic ? route() : file ? { name: 'document', id: file } : { name: 'results' })}>
-          <XIcon size={18} />
-        </button>
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col side:flex-row">
-        <div className={`min-h-0 shrink-0 side:h-auto side:flex-1 ${stageHidden ? 'hidden side:block' : topic ? 'h-[42%]' : 'h-[38%]'}`}>
-          <Suspense fallback={null}>
-            <StoryStage view={view} body={body} highlights={highlights} label={topic ? `3B görüntü: ${topic.structureName}` : '3B insan vücudu; konularla ilgili organlar ışıklı'} />
-          </Suspense>
-        </div>
-        <section className="flex min-h-0 flex-1 flex-col side:max-w-[min(30rem,48vw)] side:border-l side:border-ink-700">
-          <div ref={text} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 outline-none lg:px-8 lg:pt-6" onTouchStart={touchStart} onTouchEnd={touchEnd} data-testid="story-text">
-            {!topic ? <Summary data={data} file={file} /> : step === 1 ? <Where topic={topic} /> : step === 2 ? <Meaning topic={topic} facts={data.facts} /> : <Act topic={topic} />}
-          </div>
-          <footer className="safe-bottom shrink-0">
-            <div className="px-5 pb-3 pt-2 lg:px-8">
-            {forward && (
-              <a href={hrefFor(forward)} className="btn-primary min-h-14 w-full rounded-full text-[17px]" data-testid="story-next">
-                {!topic ? 'Bana anlat' : step < 3 ? 'Devam' : next ? `Sonraki konu: ${next.short}` : 'Doktor için sayfa'}
-                <ChevronRightIcon size={18} />
-              </a>
-            )}
-            <div className="mt-2 flex gap-2">
-              {speech.shown && (
-                <button type="button" className="btn-ghost min-h-12 flex-1 rounded-full" aria-pressed={speech.speaking} onClick={() => (speech.speaking ? speech.stop() : void speech.speak(spoken()))} data-testid="story-listen">
-                  {speech.speaking ? <PauseIcon size={16} /> : <PlayIcon size={16} />} {speech.speaking ? 'Durdur' : 'Sesli dinle'}
-                </button>
-              )}
-              {!topic ? (
-                <a href={hrefFor(file ? { name: 'document', id: file } : { name: 'results' })} className="btn-ghost min-h-12 flex-1 rounded-full">
-                  Tüm değerler
-                </a>
-              ) : step === 1 ? (
-                <a href={hrefFor({ name: 'body', structure: topic.structure })} className="btn-ghost min-h-12 flex-1 rounded-full">
-                  Organı keşfet
-                </a>
-              ) : step === 3 && next ? (
-                <a href={hrefFor(route('doktor'))} className="btn-ghost min-h-12 flex-1 rounded-full">
-                  Doktor için sayfa
-                </a>
-              ) : null}
-            </div>
-            {speech.note && (
-              <p className="mt-2 text-[13px] leading-relaxed text-fg-muted" role="status">
-                {speech.note}
-              </p>
-            )}
-            </div>
-          </footer>
-        </section>
-      </div>
-    </div>
+    <StoryShell
+      page={topic ? { id: topic.id, label: `${topic.short} · ${index + 1}/${topics.length}` } : { id: '', label: file ? 'Raporunun özeti' : 'Sonuçlarının özeti' }}
+      step={step}
+      forward={forward}
+      backward={backward}
+      close={topic ? route() : file ? { name: 'document', id: file } : { name: 'results' }}
+      nextLabel={!topic ? 'Bana anlat' : step < 3 ? 'Devam' : next ? `Sonraki konu: ${next.short}` : 'Doktor için sayfa'}
+      extra={
+        !topic
+          ? { label: 'Tüm değerler', route: file ? { name: 'document', id: file } : { name: 'results' } }
+          : step === 1
+            ? { label: 'Organı keşfet', route: { name: 'body', structure: topic.structure } }
+            : step === 3 && next
+              ? { label: 'Doktor için sayfa', route: route('doktor') }
+              : undefined
+      }
+      stage={{ view, body, highlights, label: topic ? `3B görüntü: ${topic.structureName}` : '3B insan vücudu; konularla ilgili organlar ışıklı' }}
+    >
+      {!topic ? <Summary data={data} file={file} /> : step === 1 ? <Where topic={topic} /> : step === 2 ? <Meaning topic={topic} facts={data.facts} /> : <Act topic={topic} />}
+    </StoryShell>
   );
 }
-
-const Title = ({ children }: { children: ReactNode }) => (
-  <h2 className="text-[27px] font-semibold leading-[1.18] tracking-tight [text-wrap:balance]" data-say="" data-testid="story-title">
-    {children}
-  </h2>
-);
-const Body = ({ children }: { children: ReactNode }) => (
-  <p className="mt-3 text-[17px] leading-relaxed text-fg-muted" data-say="">
-    {children}
-  </p>
-);
 
 const mainFact = (t: StoryTopic, facts: Facts) => {
   const x = t.findings[0]!;
@@ -292,6 +205,27 @@ function Summary({ data, file }: { data: StoryData; file?: string | undefined })
         <p className="mt-3 text-[15px] leading-relaxed text-fg-muted" data-testid="story-others">
           Uygulamanın tanımadığı ama raporun aralık dışında gösterdiği sonuçlar: {out.map((o) => `${o.rawName} ${formatNumber(o.value, 4)} ${o.unit}`.trim()).join(', ')}. Bunları hekimine sor.
         </p>
+      )}
+      {data.studies.some((x) => x.findings.length > 0) && (
+        <>
+          <h3 className="mt-5 text-[17px] font-semibold">Görüntüleme raporların</h3>
+          <ul className="mt-1 divide-y divide-ink-700">
+            {data.studies
+              .filter((x) => x.findings.length > 0)
+              .slice(0, 4)
+              .map((x) => (
+                <li key={x.key}>
+                  <a href={hrefFor({ name: 'story', file: x.head.id })} className="flex min-h-14 items-center gap-3 py-2" data-testid="story-study">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[16px]">{studyTitle(x)}</span>
+                      <span className="block text-[14px] text-fg-muted">{formatDate(x.date)}</span>
+                    </span>
+                    <ChevronRightIcon size={18} className="shrink-0 text-fg-muted" />
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </>
       )}
       <p className="mt-4 text-[13px] leading-relaxed text-fg-muted">
         {data.date ? `${formatDate(data.date)} · ` : ''}Işık, konunun ilgili olduğu organı gösterir; hastalığın yerini değil. Bu anlatım teşhis değildir.
@@ -357,57 +291,19 @@ function Fact({ finding, fact }: { finding: Finding; fact: { result: StoredResul
   );
 }
 
-/** Değerin aralığa göre yeri. Ekran okuyucu aynı bilgiyi yanındaki yazıdan alır. */
-export function NumberLine({ value, min, max, tone }: { value: number; min?: number | undefined; max?: number | undefined; tone: string }) {
-  if ((min === undefined && max === undefined) || !Number.isFinite(value)) return null;
-  const lo = min ?? Math.min(0, max!);
-  const hi = max ?? Math.max(min! * 1.6, value);
-  const span = Math.max(hi - lo, Math.abs(hi) * 0.1, 1e-6);
-  const right = Math.max(max === undefined ? hi : hi + span * 0.35, value + Math.abs(value - lo) * 0.12);
-  const floor = min === undefined ? lo : lo - span * 0.35;
-  const raw = Math.min(floor, value - span * 0.12);
-  const left = lo >= 0 && value >= 0 ? Math.max(0, raw) : raw;
-  const at = (v: number) => `${(Math.min(1, Math.max(0, (v - left) / (right - left))) * 100).toFixed(2)}%`;
-  return (
-    <div className="mt-3" aria-hidden="true">
-      <div className="relative h-3 rounded-full bg-ink-600">
-        <span className="absolute inset-y-0 rounded-full bg-accent/60" style={{ left: min === undefined ? '0%' : at(lo), right: max === undefined ? '0%' : `calc(100% - ${at(hi)})` }} />
-        <span className={`absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-ink-950 ${tone}`} style={{ left: `clamp(10px, ${at(value)}, calc(100% - 10px))` }} />
-      </div>
-    </div>
-  );
-}
-
 function Act({ topic }: { topic: StoryTopic }) {
   return (
-    <>
-      <Title>Doktoruna bunları sorabilirsin</Title>
-      <ul className="mt-4 space-y-2.5">
-        {topic.ask.map((q) => (
-          <li key={q} className="rounded-2xl border border-ink-600 px-4 py-3.5 text-[17px] leading-snug" data-say="">
-            {q}
-          </li>
-        ))}
-      </ul>
-      <h3 className="mt-6 text-[19px] font-semibold" data-say="">
-        Beklemeden başvur
-      </h3>
-      <p className="mt-1.5 text-[17px] leading-relaxed text-fg-muted" data-say="">
-        {topic.urgentSigns} hemen bir sağlık kuruluşuna git ya da 112’yi ara.
-      </p>
+    <AskAndUrgent ask={topic.ask} urgentSigns={topic.urgentSigns}>
       {topic.critical && (
         <div className="mt-4">
           <Banner tone="error">{CRITICAL_ADVICE}</Banner>
         </div>
       )}
-      <p className="mt-5 text-[13px] leading-relaxed text-fg-muted">İlaçlarını kendi başına bırakma ya da değiştirme. Bu anlatım geneldir; kararı hekimin verir.</p>
-    </>
+    </AskAndUrgent>
   );
 }
 
 function DoctorSheet({ file, data, sex }: { file?: string | undefined; data: StoryData; sex: Sex }) {
-  const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const sheet = useMemo(
     () => ({
       date: data.date ? formatDate(data.date) : undefined,
@@ -426,85 +322,5 @@ function DoctorSheet({ file, data, sex }: { file?: string | undefined; data: Sto
     }),
     [data, sex],
   );
-  const save = async () => {
-    setBusy(true);
-    setNote(null);
-    try {
-      const bytes = await drawDoctorSheet(sheet);
-      setNote((await platform.files.save('doktor-sayfasi.png', bytes, 'image/png')) ? 'Sayfa kaydedildi. Doktoruna telefonundan gösterebilir ya da yazdırabilirsin.' : 'Kaydetme iptal edildi.');
-    } catch {
-      setNote('Sayfa kaydedilemedi. Metin olarak paylaşmayı deneyebilirsin.');
-    }
-    setBusy(false);
-  };
-  return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="doctor-sheet">
-      <header className="flex shrink-0 items-center gap-2 px-3 pt-2">
-        <button type="button" className="icon-btn h-11 w-11" aria-label="Geri" onClick={() => go({ name: 'story', ...(file ? { file } : {}) })}>
-          <ChevronLeftIcon size={20} />
-        </button>
-        <h1 className="text-[16px] font-semibold">Doktor için tek sayfa</h1>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        <article className="mx-auto max-w-2xl rounded-2xl bg-[#fbfaf7] p-5 text-[15px] leading-relaxed text-[#1d2430] md:p-8">
-          <h2 className="text-[20px] font-semibold">Aralık dışındaki sonuçlarım</h2>
-          <p className="text-[#566072]">{[sheet.date, sheet.lab, sheet.sex].filter(Boolean).join(' · ')}</p>
-          {sheet.rows.length ? (
-            <table className="mt-3 w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-[#c9ccd3] text-[13px] text-[#566072]">
-                  <th className="py-1.5 pr-2 font-medium">Test</th>
-                  <th className="py-1.5 pr-2 font-medium">Sonuç</th>
-                  <th className="py-1.5 font-medium">Aralık</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sheet.rows.map((r, i) => (
-                  <tr key={`${r.name}-${i}`} className="border-b border-[#e6e5e0] align-top">
-                    <td className="py-2 pr-2">
-                      {r.name}
-                      {r.check && <span className="block text-[12px] text-[#8a4b00]">okuma şüpheli, kâğıttan bak</span>}
-                    </td>
-                    <td className="py-2 pr-2 font-semibold tabular-nums">
-                      {r.dir === 'high' ? '▲' : '▼'} {r.value}
-                      {r.critical && <span className="block text-[12px] text-[#a3201b]">acil düzey</span>}
-                    </td>
-                    <td className="py-2 tabular-nums">{r.range}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="mt-3">Aralık dışında sonuç yok.</p>
-          )}
-          {sheet.questions.length > 0 && (
-            <>
-              <h2 className="mt-5 text-[18px] font-semibold">Sormak istediklerim</h2>
-              <ul className="mt-1.5 list-disc space-y-1 pl-5">
-                {sheet.questions.map((q) => (
-                  <li key={q}>{q}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          <p className="mt-5 text-[12.5px] text-[#566072]">Kan Haritası ile kişinin kendi raporundan hazırlandı. Teşhis değildir; asıl belge laboratuvar raporudur.</p>
-        </article>
-      </div>
-      <footer className="safe-bottom shrink-0">
-        <div className="mx-auto w-full max-w-2xl px-4 pb-3 pt-2">
-        <button type="button" className="btn-primary min-h-14 w-full rounded-full text-[17px]" disabled={busy} onClick={() => void save()}>
-          {busy && <SpinnerIcon size={16} />} Resim olarak kaydet
-        </button>
-        <button type="button" className="btn-ghost mt-2 min-h-12 w-full rounded-full" onClick={() => void shareOrCopy('Tahlil sonuçlarım', doctorSheetText(sheet)).then(setNote)}>
-          Metin olarak paylaş
-        </button>
-        {note && (
-          <p className="mt-2 text-sm text-fg-muted" role="status">
-            {note}
-          </p>
-        )}
-        </div>
-      </footer>
-    </div>
-  );
+  return <DoctorSheetView sheet={sheet} back={{ name: 'story', ...(file ? { file } : {}) }} shareTitle="Tahlil sonuçlarım" />;
 }

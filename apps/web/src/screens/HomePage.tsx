@@ -18,10 +18,13 @@ import { useUnlockedVault, useVault } from '../state/VaultContext';
 import { useSetting } from '../state/settings';
 import { useHealthModel } from '../lib/analysisBridge';
 import { useReports } from '../lib/useReports';
+import { studyTitle } from '../lib/imaging';
+import { imagingTopics } from '../lib/imagingStory';
 import { bodySummary, headlineOf } from '../lib/summary';
 import { groupDocuments } from '../lib/documents';
 import { KIND_LABEL } from '../lib/format';
 import { TONE } from '../lib/tone';
+import { useWide } from '../lib/useWide';
 import { brainFindings } from '../lib/brainReport';
 import { interiorForStructure } from '../lib/anatomyNav';
 import { type AffectedOrgan, ORGAN_STATUS, type ResultStats, affectedOrgans, organOfStructure, resultStats, useBodyHighlights, useSex } from '../lib/homeData';
@@ -35,15 +38,15 @@ import { BodyIcon, BrainIcon, CheckIcon, ChevronRightIcon, FileTextIcon, ListIco
 const HomeBody = lazy(() => import('../components/HomeBody'));
 
 /** Görünüm modları (3B sahne HomeBody'de; o tembel yüklendiği için adlar burada). */
-const MODES: { key: ViewMode; label: string; long: string; color: string }[] = [
-  { key: 'full', label: 'Tam Vücut', long: 'Tam Vücut', color: '#4fc3ff' },
-  { key: 'skin', label: 'Deri', long: 'Deri', color: '#7fb4e8' },
-  { key: 'muscles', label: 'Kas', long: 'Kas Sistemi', color: '#e0606b' },
-  { key: 'skeleton', label: 'İskelet', long: 'İskelet Sistemi', color: '#d9d4c7' },
-  { key: 'organs', label: 'Organlar', long: 'Organlar', color: '#ef8a7a' },
-  { key: 'vessels', label: 'Damar', long: 'Damar Sistemi', color: '#e5606b' },
-  { key: 'nerves', label: 'Sinir', long: 'Sinir Sistemi', color: '#e8d25b' },
-  { key: 'lymph', label: 'Lenf', long: 'Lenf Sistemi', color: '#6fd3a8' },
+const MODES: { key: ViewMode; label: string; color: string }[] = [
+  { key: 'full', label: 'Tam Vücut', color: '#4fc3ff' },
+  { key: 'skin', label: 'Deri', color: '#7fb4e8' },
+  { key: 'muscles', label: 'Kas Sistemi', color: '#e0606b' },
+  { key: 'skeleton', label: 'İskelet Sistemi', color: '#d9d4c7' },
+  { key: 'organs', label: 'Organlar', color: '#ef8a7a' },
+  { key: 'vessels', label: 'Damar Sistemi', color: '#e5606b' },
+  { key: 'nerves', label: 'Sinir Sistemi', color: '#e8d25b' },
+  { key: 'lymph', label: 'Lenf Sistemi', color: '#6fd3a8' },
 ];
 
 /** Sistem kısayollarının simgesi. */
@@ -71,18 +74,6 @@ const SYSTEM_SHORT: Partial<Record<SystemId, string>> = {
 };
 
 const TONE_CLASS: Record<AffectedOrgan['tone'], string> = { urgent: 'is-urgent', attention: 'is-attention', follow: 'is-follow', uncertain: 'is-uncertain' };
-
-function useWide(): boolean {
-  const q = '(min-width: 1024px)';
-  const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches);
-  useEffect(() => {
-    const mq = matchMedia(q);
-    const on = () => setWide(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return wide;
-}
 
 function Panel({ title, icon, children, className = '', action, id }: { title: string; icon: ReactNode; children: ReactNode; className?: string; action?: ReactNode; id?: string }) {
   return (
@@ -198,13 +189,12 @@ function RangeGauge({ stats, size = 150 }: { stats: ResultStats; size?: number }
   );
 }
 
-function StatusPanel({ stats, compact }: { stats: ResultStats | null; compact?: boolean }) {
+function StatusPanel({ stats }: { stats: ResultStats | null }) {
   return (
-    <Panel title={compact ? 'Sonuç Durumu' : 'Sonuçların Referans Durumu'} icon={<SparkIcon size={20} />} id="sonuc-durumu">
+    <Panel title="Sonuçların Referans Durumu" icon={<SparkIcon size={20} />} id="sonuc-durumu">
       {stats ? (
-        <div className={compact ? '' : 'grid grid-cols-[150px_1fr] items-center gap-4'}>
-          <RangeGauge stats={stats} size={compact ? 130 : 150} />
-          {!compact && (
+        <div className="grid grid-cols-[150px_1fr] items-center gap-4">
+          <RangeGauge stats={stats} size={150} />
             <ul className="space-y-1.5" data-testid="system-stats">
               {stats.systems.slice(0, 6).map((s) => (
                 <li key={s.id} className="flex items-center gap-2 text-[13px]">
@@ -216,14 +206,13 @@ function StatusPanel({ stats, compact }: { stats: ResultStats | null; compact?: 
                 </li>
               ))}
             </ul>
-          )}
         </div>
       ) : (
         <p className="text-sm text-fg-muted">Henüz okunmuş tahlil sonucu yok. Bir tahlil yükleyince sonuçlarının kaçının referans aralığında olduğu burada görünür.</p>
       )}
       <p className="mt-3 flex gap-1.5 text-[11px] leading-snug text-fg-faint">
         <InfoIcon size={13} className="mt-px shrink-0" />
-        {compact ? 'Sağlık puanı değildir; referans aralığı karşılaştırması.' : 'Sağlık puanı değildir: yalnızca son sonuçlarının raporun referans aralığıyla karşılaştırmasıdır. Tanı, risk ya da yaşam süresi tahmini yapılmaz.'}
+        Sağlık puanı değildir: yalnızca son sonuçlarının raporun referans aralığıyla karşılaştırmasıdır. Tanı, risk ya da yaşam süresi tahmini yapılmaz.
       </p>
     </Panel>
   );
@@ -261,10 +250,10 @@ function SummaryPanel({ items, headline, hasResults }: { hasResults: boolean; it
   );
 }
 
-function SystemsPanel({ compact }: { compact?: boolean }) {
+function SystemsPanel() {
   return (
     <Panel title="Hızlı Erişim – Sistemler" icon={<NetworkIcon size={20} />} id="sistemler">
-      <ul className={`grid gap-2 ${compact ? 'grid-cols-3' : 'grid-cols-3 xl:grid-cols-5'}`}>
+      <ul className="grid grid-cols-3 gap-2 xl:grid-cols-5">
         {MENU_SYSTEMS.map((id) => (
           <li key={id}>
             <a href={hrefFor({ name: 'body', system: id })} className="kh-sys" style={{ ['--kh-accent' as string]: systemById.get(id)?.color }} data-system={id}>
@@ -310,13 +299,13 @@ function OrganActions({ structure, organ, onClose }: { structure: string; organ:
   );
 }
 
-function ModeList({ mode, onMode, vertical }: { mode: ViewMode; onMode: (m: ViewMode) => void; vertical?: boolean }) {
+function ModeList({ mode, onMode }: { mode: ViewMode; onMode: (m: ViewMode) => void }) {
   return (
-    <div className={vertical ? 'kh-modes' : 'kh-modes-m'} role="radiogroup" aria-label="Görünüm modları">
+    <div className="kh-modes" role="radiogroup" aria-label="Görünüm modları">
       {MODES.map((m) => (
         <button key={m.key} type="button" role="radio" aria-checked={mode === m.key} className={`kh-mode ${mode === m.key ? 'is-active' : ''}`} onClick={() => onMode(m.key)} style={{ ['--kh-accent' as string]: m.color }} data-mode={m.key}>
-          <BodyIcon size={vertical ? 20 : 18} />
-          <span>{vertical ? m.long : m.label}</span>
+          <BodyIcon size={20} />
+          <span>{m.label}</span>
         </button>
       ))}
     </div>
@@ -330,7 +319,7 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
   const [bodyPref] = useSetting('bodyModel');
   const body: BodyModel = bodyPref === 'auto' ? (sex === 'female' ? 'female' : 'male') : bodyPref;
   const highlights = useBodyHighlights(sex);
-  const wide = useWide();
+  const wide = useWide(1024);
   const [mode, setModeRaw] = useState<ViewMode>('full');
   // Mod değişince seçim kalkar: yeni katman tüm vücutta görünsün.
   const setMode = useCallback((m: ViewMode) => {
@@ -364,6 +353,16 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
     [wide],
   );
 
+  /** Bekletilmemesi gereken ifade taşıyan en yeni rapor: tahlil sonuçları olsa da ana ekranda söylenir. */
+  const urgentReport = useMemo(() => studies?.find((x) => x.findings.length > 0 && imagingTopics(x).some((t) => t.level === 'urgent')), [studies]);
+  // Yalnız MR/BT gibi rapor varsa "referans dışında" denmez: konuşulacak konu sayısı söylenir
+  const reportLine = useMemo(() => {
+    const st = studies?.find((x) => x.findings.length > 0);
+    if (!st) return '';
+    const topics = imagingTopics(st);
+    const n = topics.length;
+    return n ? `${studyTitle(st)} raporunda konuşmaya değer ${n} konu var.` : `${studyTitle(st)} raporunda dikkat çeken bir ifade bulunmadı.`;
+  }, [studies]);
   if (!model || !summary)
     return (
       <div className="flex h-full items-center justify-center gap-2 text-sm text-fg-muted">
@@ -378,6 +377,7 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
   // Özet maddeleri: kritik sonuçlar, organlar (ilk neden), beyin raporu, takip.
   const items: Array<{ text: string; tone: keyof typeof TONE; route: Route }> = [];
   for (const u of summary.urgent) items.push({ text: `${u.label} (${u.detail ?? ''}) — acil değerlendirme gerektirebilir.`, tone: 'urgent', route: u.route });
+  if (urgentReport) items.push({ text: `${studyTitle(urgentReport)} raporunda bekletilmemesi gereken bir ifade var.`, tone: 'urgent', route: { name: 'story', file: urgentReport.head.id } });
   for (const o of affected) items.push({ text: `${o.name}: ${o.reasons.slice(0, 2).join(', ')}.`, tone: o.tone, route: { name: 'organ', id: o.organ, view: 'benim' } });
   const brainFlagged = brain.filter((b) => b.finding.status === 'abnormal' || b.finding.status === 'uncertain');
   if (brainFlagged.length) items.push({ text: `Beyin raporunda ${brainFlagged.length} dikkat çeken cümle — beyin haritasında adım adım.`, tone: 'attention', route: { name: 'brain' } });
@@ -408,7 +408,7 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
             ))}
           </ul>
         ) : (
-          <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1" data-testid="affected-organs">
+          <ul className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1" data-testid="affected-organs">
             {affected.slice(0, 10).map((o) => (
               <li key={o.organ} className="w-[56%] min-w-[168px] max-w-[260px] shrink-0 snap-start">
                 <OrganCard o={o} compact active={!!o.structure && o.structure === selected} onClick={() => pickOrgan(o)} />
@@ -457,7 +457,7 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
         <div className="relative flex min-h-0 gap-3">
           <div className="kh-panel hidden shrink-0 self-start p-2 lg:block">
             <p className="px-2 pb-2 pt-1 text-[13px] font-semibold text-fg-muted">Görünüm Modları</p>
-            <ModeList mode={mode} onMode={setMode} vertical />
+            <ModeList mode={mode} onMode={setMode} />
           </div>
           <div className="relative min-h-0 flex-1">
             {bodyView}
@@ -466,43 +466,49 @@ export function HomePage({ navigate }: { navigate: (r: Route) => void }) {
         </div>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pl-1">
           <StatusPanel stats={stats} />
-          <SummaryPanel items={items} headline={headline} hasResults={!!stats?.total} />
+          <SummaryPanel items={items} headline={headline} hasResults={!!stats?.total || !!reportLine} />
           <SystemsPanel />
         </div>
       </div>
     );
 
+  // Telefon: tek soru, tek yanıt, tek ana düğme. Ayrıntılar Sonuçlar, Vücut ve Menü'de.
+  const count = stats ? (stats.inRange === stats.total ? `${stats.total} sonucunun hepsi aralıkta.` : `${stats.total} sonucunun ${stats.total - stats.inRange} tanesi aralık dışında.`) : reportLine || headline;
   return (
-    <div className="kh-home space-y-3 px-3 pb-6 pt-1" data-testid="home" data-layout="mobile">
-      <h1 className="sr-only">Vücudum nasıl?</h1>
-      <nav aria-label="Hızlı işlemler" className="grid grid-cols-2 gap-2 text-center text-sm font-semibold">
-        <a className="kh-cta col-span-2 min-h-12" href={hrefFor({ name: 'add' })}><UploadIcon size={19} /> Sonuç yükle</a>
-        <a className="surface grid min-h-12 place-items-center p-2" href={hrefFor({ name: 'results' })}>Sonuçlarım</a>
-        <a className="surface grid min-h-12 place-items-center p-2" href={hrefFor({ name: 'atlas' })}>Vücudu keşfet</a>
-      </nav>
-      <div ref={stageRef} className="relative h-[50vh] min-h-[400px] max-h-[640px] scroll-mt-2">
-        <div className="absolute left-0 top-1/2 z-10 -translate-y-1/2">
-          <ModeList mode={mode} onMode={setMode} />
-        </div>
+    <div className="kh-home space-y-3 px-4 pb-6 pt-3" data-testid="home" data-layout="mobile">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-tight text-fg">Vücudum nasıl?</h1>
+        <p className="mt-0.5 text-[15px] leading-snug text-fg-muted" data-testid="home-status">
+          {count}
+        </p>
+        {summary.urgent.length > 0 && (
+          <button type="button" onClick={() => go(summary.urgent[0]!.route)} className="mt-2 w-full rounded-2xl border border-danger/50 bg-danger/10 px-4 py-3 text-left text-[14px] text-fg">
+            {headlineOf(summary)}
+          </button>
+        )}
+        {urgentReport && (
+          <a href={hrefFor({ name: 'story', file: urgentReport.head.id })} className="mt-2 block w-full rounded-2xl border border-danger/50 bg-danger/10 px-4 py-3 text-[14px] text-fg" data-testid="home-urgent-report">
+            {studyTitle(urgentReport)} raporunda bekletilmemesi gereken bir ifade var. Dokun, anlatayım.
+          </a>
+        )}
+      </div>
+      <div ref={stageRef} className="relative h-[46vh] min-h-[320px] max-h-[600px] scroll-mt-2">
         {bodyView}
       </div>
       {actions}
-      {showUploader ? (
-        filesPanel
-      ) : (
-        <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3">
-          <Panel title="Tahlil Analizi" icon={<UploadIcon size={18} />} id="tahlil-analizi">
-            {files && files.length ? <FileRows files={files} limit={1} /> : <p className="text-sm text-fg-muted">Henüz dosya yok.</p>}
-          </Panel>
-          <StatusPanel stats={stats} compact />
-        </div>
+      {(!!stats?.total || studies?.some((s) => s.findings.length > 0)) && (
+        <a href={hrefFor({ name: 'story' })} className="btn-primary flex min-h-14 w-full items-center justify-center text-[17px]" data-testid="open-story">
+          Bana anlat <ChevronRightIcon size={18} />
+        </a>
       )}
-      {organsPanel}
-      <SummaryPanel items={items} headline={headline} hasResults={!!stats?.total} />
-      <SystemsPanel compact />
-      <p className="flex items-center justify-center gap-1.5 pt-1 text-center text-xs text-fg-faint">
-        <BrainIcon size={13} /> Veriler yalnızca bu cihazda, şifreli durur. Kan Haritası tanı koymaz.
-      </p>
+      {showUploader ? <Uploader navigate={navigate} /> : !stats?.total && files && files.length > 0 && <FileRows files={files} limit={1} />}
+      {affected.length > 0 && organsPanel}
+      {brainFlagged.length > 0 && (
+        <a href={hrefFor({ name: 'brain' })} className="surface flex min-h-14 items-center gap-3 px-4 text-[14px] text-fg">
+          <BrainIcon size={18} /> <span className="flex-1">Beyin raporunda {brainFlagged.length} dikkat çeken cümle</span> <ChevronRightIcon size={16} />
+        </a>
+      )}
+      <p className="pt-1 text-center text-xs text-fg-faint">Veriler yalnızca bu cihazda, şifreli durur. Kan Haritası tanı koymaz.</p>
     </div>
   );
 }

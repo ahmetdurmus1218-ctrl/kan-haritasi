@@ -78,7 +78,7 @@ with sync_playwright() as p:
     page.get_by_test_id("model-card").first.wait_for()
     BUNDLED = page.get_by_test_id("model-card").count()
     check(BUNDLED == 6, f"uygulamayla gelen 6 gerçek model listelendi ({BUNDLED})")
-    caps = page.locator("details", has_text="Bu cihazda neler yapılabiliyor?")
+    caps = page.locator("details", has_text="Bu cihazda neler yapılabiliyor?").last
     caps.locator("summary").click()
     ct = caps.inner_text()
     check(ct.count("Bu modalite için bu cihazda tıbbi AI modeli bulunmuyor.") == 15, "modeli olmayan 15 modalitede 'bu cihazda tıbbi AI modeli bulunmuyor' (BT, MR, röntgen hariç; OCT, PET/BT, DEXA, anjiyografi, floroskopi, kolonoskopi dahil)")
@@ -108,7 +108,7 @@ with sync_playwright() as p:
     installed = page.get_by_role("list", name="Kurulu modeller").inner_text()
     sha = json.loads((MODEL / "manifest.json").read_text())["sha256"]
     check("TEST — sahte bulgu modeli (tıbbi değil)" in installed and sha in installed, "S3: test modeli kuruldu; adı 'TEST — tıbbi değil', SHA-256 görünür")
-    caps = page.locator("details", has_text="Bu cihazda neler yapılabiliyor?")
+    caps = page.locator("details", has_text="Bu cihazda neler yapılabiliyor?").last
     caps.locator("summary").click()
     check(page.get_by_test_id("model-card").count() == BUNDLED + 1, "S3: kurulu modeller listesi bir arttı")
     check(caps.inner_text().count("Bu modalite için bu cihazda tıbbi AI modeli bulunmuyor.") == 15, "S3: test modelinin modaliteleri (MR, BT) zaten destekli; diğer 15'i hâlâ 'yok'")

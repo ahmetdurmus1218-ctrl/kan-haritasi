@@ -1,3 +1,4 @@
+import { useWide } from '../lib/useWide';
 import { DataTabs } from '../components/DataTabs';
 import {openReference} from '../explore/reportReference'
 import { useMemo, useState, type ReactNode } from 'react';
@@ -37,6 +38,7 @@ function trend(series: TestSeries): '↑' | '↓' | '' {
 
 export function ResultsPage() {
   const { reports, error } = useReports();
+  const wide = useWide(768);
   const [filter, setFilter] = useState<'all' | 'abnormal' | 'borderline'>('all');
   const series = useMemo(() => (reports ? buildSeries(reports) : []), [reports]);
   const others = useMemo(() => (reports ? buildOthers(reports) : []), [reports]);
@@ -84,7 +86,7 @@ export function ResultsPage() {
             : 'Henüz onaylanmış tahlil sonucu yok.'}
           {studies?.length ? ` · ${studies.length} görüntüleme` : ''}
         </p>
-        {series.length + others.length > 0 && (
+        {(series.length + others.length > 0 || studies?.some((s) => s.findings.length > 0)) && (
           <a href={hrefFor({ name: 'story' })} className="btn-primary mt-4 min-h-14 w-full text-[17px] sm:w-auto sm:px-8" data-testid="open-story">
             Bana anlat <ChevronRightIcon size={18} />
           </a>
@@ -98,11 +100,11 @@ export function ResultsPage() {
               value={series.filter((s) => s.latest.result.status === 'normal').length + others.filter((o) => o.result.status === 'normal').length}
               tone="text-accent"
             />
-            <SummaryTile label="Doğrulaman gereken" value={toVerify.length} tone={toVerify.length ? 'text-[#f5b14c]' : 'text-fg-faint'} />
-            <SummaryTile label="İlgili sistem" value={involved.length} tone="text-fg" />
+            {wide && <SummaryTile label="Doğrulaman gereken" value={toVerify.length} tone={toVerify.length ? 'text-[#f5b14c]' : 'text-fg-faint'} />}
+            {wide && <SummaryTile label="İlgili sistem" value={involved.length} tone="text-fg" />}
           </div>
         )}
-        {involved.length > 0 && (
+        {wide && involved.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {involved.map((x) => (
               <button
@@ -135,7 +137,7 @@ export function ResultsPage() {
           </div>
           <ImagingStudyList studies={studies} />
           <p className="mt-2 text-[11px] leading-relaxed text-fg-faint">
-            Raporun kendi "Sonuç" bölümü aynen gösterilir; Kan Haritası görüntüleri ve raporları yorumlamaz, derecelendirmez. Terimlerin genel anlamı belgenin içinde açıklanır.
+            Raporun kendi "Sonuç" bölümü aynen gösterilir; “Bana anlat” yalnızca raporun yazısını sade dille açıklar. Görüntünün kendisi yorumlanmaz; bu bir teşhis değildir.
           </p>
         </section>
       )}
@@ -152,8 +154,9 @@ export function ResultsPage() {
         <>
           <div className="mb-3 space-y-3">
             <CriticalBanner critical={interp.critical} />
-            <details open><summary className="min-h-11 py-3 text-sm text-accent">Kontroller ve ayrıntılı değerlendirme</summary>
             {toVerify.length > 0 && <VerifyList series={toVerify} />}
+            {/* Telefonda kapalı başlar: önce sonuç listesi görünsün */}
+            <details open={wide}><summary className="min-h-11 cursor-pointer py-3 text-sm text-accent">Ayrıntılı değerlendirme</summary>
             <section className="surface p-5" aria-labelledby="genel-degerlendirme">
               <p className="label-caps mb-1.5">Kişisel değerlendirme</p>
               <h2 id="genel-degerlendirme" className="text-lg font-semibold tracking-tight">

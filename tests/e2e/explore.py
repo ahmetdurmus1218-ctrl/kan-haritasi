@@ -259,7 +259,22 @@ with sync_playwright() as p:
     mp.wait_for_timeout(600)
     check(not mp.locator("aside[aria-label='Bilgi paneli']").is_visible(), "panel kapatılınca model yeniden geniş")
     # Yalnızca model: tüm arayüz gizlenir, tek düğmeyle geri gelir
-    mp.get_by_role("button", name="Yalnızca modeli göster").click()
+    # Araçlar tek "Görünüm" düğmesinde, adları yazılı
+    check(mp.locator("[role=toolbar]:visible").count() == 0, "telefonda sahnenin üstünde simge çubuğu yok")
+    def view(name):
+        mp.get_by_test_id("view-open").click()
+        mp.get_by_test_id("view-sheet").get_by_role("button", name=name).click()
+        mp.wait_for_timeout(900)
+    view("Yalnız bu organı göster")
+    check(mp.get_by_test_id("view-reset").count() == 1, "araç açıkken 'Normal görünüme dön' var")
+    mp.get_by_test_id("view-reset").click()
+    mp.wait_for_timeout(500)
+    check(mp.get_by_test_id("view-reset").count() == 0, "tek dokunuşla normal görünüm")
+    view("Keserek içini göster")
+    check(mp.get_by_label("Kesit derinliği").is_visible(), "kesit sürgüsü açılıyor")
+    mp.screenshot(path=SHOTS / "m2c2-kesit.png")
+    mp.get_by_test_id("view-reset").click()
+    view("Yalnızca modeli göster")
     mp.wait_for_timeout(1500)
     check(not mp.locator("nav[aria-label='Ana gezinme']").last.is_visible(), "yalnızca model: alt gezinme gizli")
     check(not mp.locator("nav[aria-label='Keşif seviyesi']").is_visible(), "yalnızca model: gezinme yolu gizli")

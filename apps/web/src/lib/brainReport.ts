@@ -18,13 +18,14 @@ export interface BrainFinding extends SentenceRef {
   node: string;
 }
 
-export type RegionStatus = 'attention' | 'uncertain' | 'normal' | 'not-assessed' | 'none';
+export type RegionStatus = 'attention' | 'uncertain' | 'normal' | 'not-assessed' | 'unclear' | 'none';
 
 export const REGION_STATUS_TEXT: Record<RegionStatus, string> = {
   attention: 'Raporda dikkat çeken ifade',
   uncertain: 'Raporda kesin olmayan ifade',
   normal: 'Raporda olağan',
   'not-assessed': 'Değerlendirilememiş',
+  unclear: 'Anlaşılamadı, doktoruna sor',
   none: 'Raporda geçmiyor',
 };
 
@@ -47,12 +48,12 @@ export function findingsAt(region: string, all: readonly BrainFinding[]): BrainF
   return all.filter((b) => b.path.includes(region));
 }
 
-const RANK: Record<RegionStatus, number> = { attention: 4, uncertain: 3, 'not-assessed': 2, normal: 1, none: 0 };
+const RANK: Record<RegionStatus, number> = { attention: 5, uncertain: 4, 'not-assessed': 3, unclear: 2, normal: 1, none: 0 };
 
 export function regionStatus(items: readonly BrainFinding[]): RegionStatus {
   let best: RegionStatus = 'none';
   for (const { finding: f } of items) {
-    const s: RegionStatus = f.status === 'abnormal' ? 'attention' : f.status === 'uncertain' ? 'uncertain' : f.status === 'not-assessed' ? 'not-assessed' : 'normal';
+    const s: RegionStatus = f.status === 'abnormal' ? 'attention' : f.status === 'uncertain' ? 'uncertain' : f.status === 'not-assessed' ? 'not-assessed' : f.unclear ? 'unclear' : 'normal';
     if (RANK[s] > RANK[best]) best = s;
   }
   return best;

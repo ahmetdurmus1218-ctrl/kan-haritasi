@@ -10,6 +10,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { CameraControls, type CameraControlsImpl, Html } from '@react-three/drei';
 import { AdditiveBlending, type Box3, CanvasTexture, DoubleSide, MathUtils, type PerspectiveCamera, Vector3 } from 'three';
 import { structureById } from '@kh/catalog';
+import { MotionDpr, sceneDpr, sceneEvents } from '../explore/perf';
 import { BodyScene, type PickInfo, type PointerInfo, type SkinMode } from '../anatomy/BodyScene';
 import { type BodyModel, webglAvailable } from '../anatomy/models';
 import type { StructureHighlight } from '../anatomy/highlight';
@@ -20,7 +21,7 @@ import { useModels, structureBoxes } from '../explore/useModels';
 import { inBody, structuresOfSystem } from '../explore/systems';
 import { applyShot, frameBox, overviewShot } from '../explore/camera';
 import { Env } from '../explore/sceneEnv';
-import { LayersIcon, RotateCcwIcon, RotateCwIcon, TargetIcon, ZoomInIcon, ZoomOutIcon } from './icons';
+import { LayersIcon, RotateCcwIcon, RotateCwIcon, TargetIcon, ZoomInIcon, ZoomOutIcon, MaximizeIcon } from './icons';
 
 /** Görünüm modları (adları ve renkleri ana ekranda: HomePage MODES). */
 export type ViewMode = 'full' | 'skin' | 'muscles' | 'skeleton' | 'organs' | 'vessels' | 'nerves' | 'lymph';
@@ -230,7 +231,8 @@ export default function HomeBody({ body, mode, highlights, selected, selectedSta
         key={canvasKey}
         className="!absolute inset-0 touch-none"
         frameloop={spin ? 'always' : 'demand'}
-        dpr={Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 1.75)}
+        dpr={sceneDpr(compact ? 1.5 : 1.75)}
+        events={sceneEvents}
         gl={{ antialias: !compact, alpha: true, powerPreference: 'high-performance' }}
         camera={{ fov: 32, near: 0.01, far: 40, position: [0, 0.1, 3.6] }}
         onCreated={({ gl, camera }) => {
@@ -245,6 +247,7 @@ export default function HomeBody({ body, mode, highlights, selected, selectedSta
         }}
         onPointerMissed={() => setHover(null)}
       >
+        <MotionDpr max={compact ? 1.5 : 1.75} />
         <BodyScene
           parts={models.parts}
           schematic={models.schematic}
@@ -288,22 +291,37 @@ export default function HomeBody({ body, mode, highlights, selected, selectedSta
         </div>
       )}
 
+      {/* Telefonda parmak yeter: yalnız tam ekran 3B vücuda geçiş (seçim varken geri dönüş) */}
+      {compact && (
+        <div className="absolute bottom-2 right-1">
+          {selected ? (
+            <button type="button" className="kh-rail-btn" onClick={() => onSelect(null)} aria-label="Tüm vücuda dön">
+              <TargetIcon size={18} />
+            </button>
+          ) : (
+            <a href="#/vucut" className="kh-rail-btn" aria-label="3B vücudu tam ekran aç">
+              <MaximizeIcon size={18} />
+            </a>
+          )}
+        </div>
+      )}
+      {!compact && (<>
       {/* Sağ kontroller: döndür, yakınlaştır, uzaklaştır, ortala */}
       <div className="kh-rail absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-1.5 md:right-3" role="toolbar" aria-label="3B görünüm kontrolleri">
         <button type="button" className="kh-rail-btn" onClick={() => setSpin((s) => !s)} aria-pressed={spin} aria-label="360° döndür" title="360° döndür">
           <span className="text-[11px] font-semibold">360°</span>
         </button>
         <button type="button" className="kh-rail-btn" onClick={() => zoom(-0.25)} aria-label="Yakınlaştır" title="Yakınlaştır">
-          <ZoomInIcon size={compact ? 17 : 19} />
+          <ZoomInIcon size={19} />
         </button>
         <button type="button" className="kh-rail-btn" onClick={() => zoom(0.3)} aria-label="Uzaklaştır" title="Uzaklaştır">
-          <ZoomOutIcon size={compact ? 17 : 19} />
+          <ZoomOutIcon size={19} />
         </button>
         <button type="button" className="kh-rail-btn" onClick={() => (selected ? onSelect(null) : frame(true))} aria-label="Tüm vücuda dön" title="Tüm vücuda dön">
-          <TargetIcon size={compact ? 17 : 19} />
+          <TargetIcon size={19} />
         </button>
         <a href="#/vucut" className="kh-rail-btn" aria-label="Tam ekran 3B keşif: katmanlar, kesit, arama" title="Tam ekran 3B keşif">
-          <LayersIcon size={compact ? 17 : 19} />
+          <LayersIcon size={19} />
         </a>
       </div>
 
@@ -317,6 +335,7 @@ export default function HomeBody({ body, mode, highlights, selected, selectedSta
           <RotateCwIcon size={16} />
         </button>
       </div>
+      </>)}
     </div>
   );
 }

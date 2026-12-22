@@ -413,6 +413,12 @@ export function findTerms(text: string): GlossaryTerm[] {
 }
 
 /** Görüntülemeyle ilgili, doktora sorulabilecek genel sorular. */
+/** "MR · Beyin / kafa" */
+export function studyTitle(s: { category: ImagingCategory; region?: string | undefined }): string {
+  const r = s.region ? regionByKey.get(s.region)?.label : undefined;
+  return r ? `${CATEGORY_LABEL[s.category]} · ${r}` : CATEGORY_LABEL[s.category];
+}
+
 export const IMAGING_QUESTIONS = [
   'Raporda geçen bulgular şikâyetlerimle ilişkili mi?',
   'Kontrol çekimi gerekiyor mu, gerekiyorsa ne zaman?',

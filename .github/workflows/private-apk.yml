@@ -144,6 +144,7 @@ jobs:
           python -u tests/e2e/interior.py shots
           python -u tests/e2e/labels.py shots
           python -u tests/e2e/story.py shots
+          python -u tests/e2e/imagestory.py shots
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

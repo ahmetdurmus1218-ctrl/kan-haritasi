@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { CameraControls, type CameraControlsImpl } from '@react-three/drei';
 import { Box3, type PerspectiveCamera } from 'three';
+import { MotionDpr, sceneDpr, sceneEvents } from '../explore/perf';
 import { BodyScene } from '../anatomy/BodyScene';
 import { type BodyModel, webglAvailable } from '../anatomy/models';
 import { ORGANS } from '../anatomy/organs';
@@ -84,7 +85,8 @@ export default function OrganStage({ structure, part, body }: { structure: strin
       <Canvas
         className="!absolute inset-0 touch-none"
         frameloop="demand"
-        dpr={[1, 1.75]}
+        dpr={sceneDpr()}
+        events={sceneEvents}
         gl={{ antialias: true, alpha: true, localClippingEnabled: true }}
         camera={{ fov: 32, near: 0.002, far: 40, position: [0, 0.1, 3.6] }}
         onCreated={({ gl, camera: c }) => {
@@ -94,6 +96,7 @@ export default function OrganStage({ structure, part, body }: { structure: strin
           gl.domElement.setAttribute('aria-label', '3B organ modeli. Döndürmek için sürükle.');
         }}
       >
+        <MotionDpr />
         <BodyScene
           parts={models.parts}
           schematic={models.schematic}

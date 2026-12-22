@@ -114,7 +114,9 @@ function inject(mat: MeshPhysicalMaterial, noise: Noise | null) {
     if (uniforms) Object.assign(sh.uniforms, mat.userData.khNoise);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uKhCut;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n        if (!gl_FrontFacing) diffuseColor.rgb = uKhCut;');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n        if (!gl_FrontFacing) diffuseColor.rgb = uKhCut;')
+      // Saydamlık her zaman yazılır: sönme başlayınca bin malzeme yeniden derlenmesin
+      .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);');
     if (!uniforms) return;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vKhW;')
@@ -141,7 +143,7 @@ function inject(mat: MeshPhysicalMaterial, noise: Noise | null) {
         }`,
       );
   };
-  mat.customProgramCacheKey = () => (uniforms ? 'kh-organic-2' : 'kh-plain-2');
+  mat.customProgramCacheKey = () => (uniforms ? 'kh-organic-3' : 'kh-plain-3');
 }
 
 /** Malzemeyi yüzey türüne göre ayarlar. `detail`: false ise gürültü kapalı (hafif kip). */

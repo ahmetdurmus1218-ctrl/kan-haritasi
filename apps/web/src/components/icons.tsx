@@ -167,6 +167,12 @@ export const ChartIcon = (p: IconProps) => (
     <path d="m7.5 14.5 3.5-4 3 2.5 5-6" />
   </Icon>
 );
+export const MenuIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icon>
+);
+
 export const ListIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M9 6.5h11M9 12h11M9 17.5h11" />

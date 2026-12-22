@@ -133,15 +133,10 @@ function LookPicker() {
   );
 }
 
-export function LayersMenu({ layers, onChange, onClose, packs }: { layers: Layers; onChange: (l: Layers) => void; onClose: () => void; packs?: { active: number; onOpen: () => void } }) {
+/** Katman seçimleri: masaüstü menüsünde ve telefondaki Görünüm sayfasında ortak. */
+export function LayersFields({ layers, onChange, packs }: { layers: Layers; onChange: (l: Layers) => void; packs?: { active: number; onOpen: () => void } | undefined }) {
   return (
-    <div className="pointer-events-auto w-64 rounded-2xl border border-ink-600/70 bg-ink-950/92 p-4 shadow-2xl backdrop-blur" role="dialog" aria-label="Katmanlar">
-      <div className="mb-3 flex items-center justify-between">
-        <Caps className="text-fg-faint">Katmanlar</Caps>
-        <button type="button" className="icon-btn h-7 w-7" onClick={onClose} aria-label="Kapat">
-          <XIcon size={14} />
-        </button>
-      </div>
+    <>
       <p className="mb-1.5 text-xs text-fg-muted">Deri</p>
       <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-ink-800 p-1" role="radiogroup" aria-label="Deri">
         {(
@@ -191,6 +186,20 @@ export function LayersMenu({ layers, onChange, onClose, packs }: { layers: Layer
           {packs.active ? `${packs.active} paket açık` : 'Kaslar, eklemler, sinirler, damarlar, lenf, baş-boyun'}
         </button>
       )}
+    </>
+  );
+}
+
+export function LayersMenu({ layers, onChange, onClose, packs }: { layers: Layers; onChange: (l: Layers) => void; onClose: () => void; packs?: { active: number; onOpen: () => void } }) {
+  return (
+    <div className="pointer-events-auto w-64 rounded-2xl border border-ink-600/70 bg-ink-950/92 p-4 shadow-2xl backdrop-blur" role="dialog" aria-label="Katmanlar">
+      <div className="mb-3 flex items-center justify-between">
+        <Caps className="text-fg-faint">Katmanlar</Caps>
+        <button type="button" className="icon-btn h-7 w-7" onClick={onClose} aria-label="Kapat">
+          <XIcon size={14} />
+        </button>
+      </div>
+      <LayersFields layers={layers} onChange={onChange} packs={packs} />
     </div>
   );
 }

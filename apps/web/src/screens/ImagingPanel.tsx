@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type DicomInfo, burnedInRisk, parseDicom, scanDicomPixels } from '@kh/ingest';
 import { type Bytes, DOC_CATEGORIES, type DocCategory, type FileInfo } from '@kh/vault';
 import { useUnlockedVault, useVault } from '../state/VaultContext';
-import { go } from '../state/router';
+import { go, hrefFor } from '../state/router';
 import type { ExtractProgress } from '../lib/extract';
 import { OcrError, cancelOcr } from '../lib/ocr';
 import { CATEGORY_ABOUT, CATEGORY_LABEL, CATEGORY_REGION, RADIOLOGY, IMAGING_QUESTIONS, REGIONS, findTerms, guessRegion, isImaging, isReadableReport, regionByKey, splitReport } from '../lib/imaging';
@@ -15,7 +15,7 @@ import type { Sex } from '@kh/catalog';
 import { userMessage } from '../lib/messages';
 import { formatDate } from '../lib/format';
 import { Banner } from '../components/ui';
-import { BodyIcon, CheckIcon, PencilIcon, RefreshIcon, ScanIcon, SpinnerIcon } from '../components/icons';
+import { BodyIcon, CheckIcon, ChevronRightIcon, PencilIcon, RefreshIcon, ScanIcon, SpinnerIcon } from '../components/icons';
 import { ExtractingView, ocrMessage } from './ReportPanel';
 import { relatedStudies, useImagingStudies } from '../lib/imagingStudies';
 import { classifyPhoto } from '../lib/photo';
@@ -280,7 +280,12 @@ export function ImagingPanel({ info, bytes, seriesIds, onInfoChange }: { info: F
         </div>
 
 
-        {refLink&&<section className="surface p-3 text-sm"><p className="break-words">{refLink.line}</p><button className="btn-primary mt-2 min-h-12 w-full" onClick={()=>openReference(refLink)}>Normal işleyişi gör</button></section>}
+        {findings.length > 0 && (
+          <a href={hrefFor({ name: 'story', file: info.id })} className="btn-primary flex min-h-14 w-full items-center justify-center text-[17px]" data-testid="open-story">
+            Bana anlat <ChevronRightIcon size={18} />
+          </a>
+        )}
+        {refLink&&<section className="surface p-3 text-sm"><p className="break-words">{refLink.line}</p><button className="btn-ghost mt-2 min-h-12 w-full" onClick={()=>openReference(refLink)}>Normal işleyişi gör</button></section>}
         {dicom && seriesIds.length > 1 && note !== undefined && (dicom.modality === 'CT' || dicom.modality === 'MR') && (
           <SeriesModelPanel seriesIds={seriesIds} dicom={dicom} stored={note?.volume} pathology={note?.pathology} noteFileId={noteFileId} />
         )}

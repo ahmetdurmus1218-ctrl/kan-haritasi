@@ -18,6 +18,7 @@ import { studiesForStructure, useImagingStudies } from '../lib/imagingStudies';
 import { CATEGORY_SHORT } from '../lib/imaging';
 import { formatDate } from '../lib/format';
 import { highlightName, highlightsFrom, withFindingHighlights, withImagingHighlights } from '../anatomy/highlight';
+import { MotionDpr, sceneDpr, sceneEvents } from './perf';
 import { BodyScene, type PickInfo, type PointerInfo } from '../anatomy/BodyScene';
 import { ORGANS, insidesOf } from '../anatomy/organs';
 import { regionAt, regionDef } from '../anatomy/regions';
@@ -28,7 +29,7 @@ import { type BodyModel, elementKey, webglAvailable } from '../anatomy/models';
 import { highlightColor } from '../anatomy/palette';
 import { useLook } from '../anatomy/surface';
 import { Banner } from '../components/ui';
-import { ChevronLeftIcon, LayersIcon, MaximizeIcon, MinimizeIcon } from '../components/icons';
+import { ChevronLeftIcon, LayersIcon, MaximizeIcon, MinimizeIcon, SearchIcon, XIcon } from '../components/icons';
 import { setImmersive, useImmersive } from '../state/immersive';
 import { useModels, structureBoxes } from './useModels';
 import { INTRO_START, OVERVIEW, PRESETS, type Shot, applyShot, direction, frameBox, overviewShot, panelOffset, shotDistance } from './camera';
@@ -41,6 +42,7 @@ import { MENU_SYSTEMS, inBody, isSystemId, structuresOfSystem, systemColor } fro
 import { type CloudData, CloudAnchor, OrganCloud, useCloudRefs } from './OrganCloud';
 import { SearchOverlay, elementItems } from './SearchOverlay';
 import { CLIP_OFF, type ClipState, ClipPanel, HelpOverlay, ToolBar } from './Tools';
+import { ViewSheet } from './ViewSheet';
 import { Breadcrumb, Caps, ContextSheet, type Crumb, DEFAULT_LAYERS, type Layers, LayersMenu, LoadingLine, Tooltip, type ViewName, ViewControls } from './ui';
 import { INSIDE, type InsideId, resolveInside } from './inside/registry';
 import { INSIDE_CONTENT } from './inside/content';
@@ -184,6 +186,8 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   const [layers, setLayers] = useState<Layers>(DEFAULT_LAYERS);
   const look = useLook();
   const [layersOpen, setLayersOpen] = useState(false);
+  /** Telefonda bütün görünüm seçenekleri bu sayfada. */
+  const [viewOpen, setViewOpen] = useState(false);
   const [canvasKey, setCanvasKey] = useState(0);
   const [contextLost, setContextLost] = useState(false);
   const [webgl] = useState(webglAvailable);
@@ -478,7 +482,8 @@ export function Explorer({ route }: { route: ExploreRoute }) {
   const headRef = useRef<HTMLDivElement>(null);
   const [headH, setHeadH] = useState(64);
   const [cardH, setCardH] = useState(0);
-  const coverTop = lv ? headH + (cardH > 60 ? cardH : 0) : 0;
+  // Telefonda vücut ekranının başlık satırı başın üstüne binmesin
+  const coverTop = lv ? headH + (cardH > 60 ? cardH : 0) : (rootRef.current?.clientWidth ?? 0) > 0 && rootRef.current!.clientWidth < 768 ? 44 : 0;
   // Görünür alan: tuval boyutu + panelin kapattığı kısım (3B kadraj ekran oranına ve panele göre hesaplanır).
   const [cover, setCover] = useState({ right: 0, bottom: 0 });
   const [vp, setVp] = useState({ width: 0, height: 0 });
@@ -1179,7 +1184,16 @@ export function Explorer({ route }: { route: ExploreRoute }) {
     return () => ro.disconnect();
   }, [immersive]);
   const phone = vp.width < 768 || (vp.height > 0 && vp.height <= 520); // yatay tutulan telefon da telefondur
-  const labelTop = headH + (shownKey === 'body' && route.name === 'body' && system && phone ? 46 : 8);
+  /** Araçlarla değiştirilmiş görünüm (telefonda tek dokunuşla eski hâline döner). */
+  const viewChanged = clip.on || hidden.size > 0 || (!!structure && (isolate || detached || innerView));
+  const resetTools = () => {
+    setClip((c) => ({ ...c, on: false }));
+    setHidden(new Set());
+    setIsolate(false);
+    setDetached(false);
+    setInnerView(false);
+  };
+  const labelTop = headH + 8;
   const center: [number, number] = [(vp.width - cover.right) / 2 / Math.max(1, vp.width), 1 - (vp.height - cover.bottom + coverTop) / 2 / Math.max(1, vp.height)];
 
   /* ---------------------------------------------------------- sonucun organın üstünde */
@@ -1358,7 +1372,8 @@ export function Explorer({ route }: { route: ExploreRoute }) {
         key={canvasKey}
         className="!absolute inset-0 touch-none"
         frameloop="demand"
-        dpr={Math.min(window.devicePixelRatio || 1, 1.75)}
+        dpr={sceneDpr()}
+        events={sceneEvents}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         camera={{ fov: 35, near: 0.01, far: 40, position: [...(intro ? INTRO_START.position : OVERVIEW.position)] }}
         onCreated={({ gl, camera }) => {
@@ -1399,6 +1414,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
           >
             {(shown) => (
               <>
+                <MotionDpr />
                 <BodyScene
                   parts={models.parts}
                   schematic={models.schematic}
@@ -1518,6 +1534,25 @@ export function Explorer({ route }: { route: ExploreRoute }) {
           <button type="button" onClick={() => setPathOpen(true)} aria-expanded={false} aria-label={`${lv.def.name}: gezinme yolunu göster`} className="pointer-events-auto min-h-11 min-w-0 flex-1 truncate text-center text-[16px] font-semibold text-fg" data-testid="level-name">
             {lv.level === 'interior' || lv.level === 'region' ? lv.def.name : shortTitle(lv.stage)}
           </button>
+        ) : bodyUi && phone ? (
+          <>
+            {(structure || system || focusTest) && (
+              <button type="button" onClick={goUp} aria-label="Geri" className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink-600/70 bg-ink-950/70 text-fg backdrop-blur">
+                <ChevronLeftIcon size={18} />
+              </button>
+            )}
+            <nav aria-label="Keşif seviyesi" className="min-w-0 flex-1 self-center">
+              <span className="block truncate text-[17px] font-semibold text-fg" aria-current="location">
+                {structure || system || focusTest ? crumbs[crumbs.length - 1]!.label : '3B vücut'}
+              </span>
+            </nav>
+            <button type="button" onClick={() => setSearchOpen(true)} aria-label="Ara" className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink-600/70 bg-ink-950/70 text-fg backdrop-blur">
+              <SearchIcon size={18} />
+            </button>
+            <button type="button" onClick={() => setViewOpen(true)} aria-haspopup="dialog" className="pointer-events-auto flex h-11 shrink-0 items-center gap-2 rounded-full border border-ink-600/70 bg-ink-950/70 px-4 text-[14px] text-fg backdrop-blur" data-testid="view-open">
+              <LayersIcon size={16} /> Görünüm
+            </button>
+          </>
         ) : (
         <div className="min-w-0 flex-1 self-center">
           {/* Masaüstünde sağ panelin üstüne taşmasın: uzun yol görünür tuval alanında sarılır. */}
@@ -1532,7 +1567,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
           </div>
         </div>
         )}
-        {bodyUi && (
+        {bodyUi && !phone && (
           <>
             <div className="pointer-events-auto flex rounded-full border border-ink-600/70 bg-ink-950/70 p-0.5 backdrop-blur" role="radiogroup" aria-label="Vücut modeli">
               {(
@@ -1584,7 +1619,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
             <SimulationBadge scene={shownInside} />
           </div>
         )}
-        <button
+        {!(bodyUi && phone) && <button
           type="button"
           onClick={() => {
             setLayersOpen(false);
@@ -1595,7 +1630,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
           title="Yalnızca modeli göster: panelleri gizle (F)"
         >
           <MaximizeIcon size={15} />
-        </button>
+        </button>}
       </div>
       {railView && nodes.length > 0 && (
         <div className="flex justify-center px-4 pt-1.5 md:pt-2">
@@ -1643,8 +1678,8 @@ export function Explorer({ route }: { route: ExploreRoute }) {
 
       {/* Araç çubuğu ve kesit */}
       {bodyUi && !intro && !immersive && (
-        <div className={`pointer-events-none absolute left-4 z-20 flex flex-col items-start gap-2 md:left-6 ${!structure && !focusTest ? 'top-[5.75rem]' : 'top-[6.25rem]'} md:top-auto md:bottom-20`}>
-          <ToolBar
+        <div className={`pointer-events-none absolute left-4 z-20 flex flex-col items-start gap-2 md:left-6 top-[4.75rem] md:top-auto md:bottom-20`}>
+          {!phone && <ToolBar
             canFocusTools={!!structure}
             hasInner={hasInner}
             isolate={isolate && !!structure}
@@ -1660,9 +1695,14 @@ export function Explorer({ route }: { route: ExploreRoute }) {
             onClip={() => setClip((c) => ({ ...c, on: !c.on }))}
             onInner={() => setInnerView((v) => !v)}
             onHelp={() => setHelpOpen(true)}
-          />
+          />}
           {clip.on && <ClipPanel clip={clip} onChange={setClip} />}
-          {highlights.size > 0 && !structure && !focusTest && (
+          {phone && viewChanged && (
+            <button type="button" onClick={resetTools} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-full border border-ink-600/70 bg-ink-950/80 px-4 text-[13px] text-fg backdrop-blur" data-testid="view-reset">
+              <XIcon size={14} /> Normal görünüme dön
+            </button>
+          )}
+          {!phone && highlights.size > 0 && !structure && !focusTest && (
             <button
               type="button"
               onClick={() => setResultFocus((v) => !v)}
@@ -1677,7 +1717,7 @@ export function Explorer({ route }: { route: ExploreRoute }) {
       )}
 
       {/* Sistem menüsü */}
-      {bodyUi && !structure && !focusTest && !immersive && (
+      {bodyUi && !phone && !structure && !focusTest && !immersive && (
         <nav
           aria-label="Vücut sistemleri"
           className="pointer-events-auto absolute inset-x-0 top-12 z-10 flex gap-1.5 overflow-x-auto px-4 pb-2 md:inset-x-auto md:left-6 md:top-24 md:w-48 md:flex-col md:gap-0 md:overflow-visible md:px-0"
@@ -1834,6 +1874,35 @@ export function Explorer({ route }: { route: ExploreRoute }) {
       )}
 
       {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} onBody={switchBody} extra={elementSearch} />}
+      {bodyUi && phone && (
+        <ViewSheet
+          open={viewOpen}
+          onClose={() => setViewOpen(false)}
+          body={body}
+          onBody={switchBody}
+          system={system ?? null}
+          onSystem={(id) => go(id ? { name: 'body', system: id } : { name: 'body' })}
+          organ={structure ? structureById.get(structure)!.nameTr : null}
+          tools={{
+            isolate: isolate && !!structure,
+            onIsolate: () => setIsolate((v) => !v),
+            detached: detached && !!structure,
+            onDetach: () => setDetached((v) => !v),
+            onHide: hideCurrent,
+            inner: hasInner ? innerView : null,
+            onInner: () => setInnerView((v) => !v),
+            hidden: hidden.size,
+            onRestore: () => setHidden(new Set()),
+          }}
+          clip={clip.on}
+          onClip={() => setClip((c) => ({ ...c, on: !c.on }))}
+          related={highlights.size > 0 && !structure && !focusTest ? { on: resultFocus, toggle: () => setResultFocus((v) => !v) } : null}
+          onModelOnly={() => setImmersive(true)}
+          layers={layers}
+          onLayers={setLayers}
+          packs={{ active: models.packs.filter((p) => p.status === 'ready').length, onOpen: () => go({ name: 'privacy' }) }}
+        />
+      )}
       {helpOpen && <HelpOverlay onClose={() => setHelpOpen(false)} />}
 
       {/* Açılış */}

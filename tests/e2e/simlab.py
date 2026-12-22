@@ -69,7 +69,7 @@ with sync_playwright() as p:
     check(page.evaluate("document.documentElement.dataset.theme") == "dark", "varsayılan tema koyu (lacivert/cyan)")
 
     # ---------------------------------------------------------------- Telefon: gezinme → Simülasyon
-    page.locator("header").get_by_role("button", name="Daha fazla").locator("visible=true").click()
+    page.locator("nav.safe-bottom").get_by_role("button", name="Menü").click()
     more = page.locator("dialog[open]")
     more.get_by_text("Simülasyon", exact=True).click()
     page.get_by_test_id("simlab-list").wait_for()

@@ -1,4 +1,5 @@
 import { Color, DoubleSide, type InstancedMesh, Matrix4, type Material, type Mesh, NoBlending, type Object3D, type PerspectiveCamera, type Scene, ShaderMaterial, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three';
+import { MERGED_LAYER } from '../../anatomy/merge';
 
 /**
  * Etiketlerin bağlandığı noktalar: sahne küçük bir ara belleğe "kimlik + derinlik" olarak çizilir; her nesnenin
@@ -170,6 +171,8 @@ export class Scanner {
       const mesh = o as Mesh;
       const drawable = mesh.isMesh || 'isPoints' in o || 'isLine' in o || 'isSprite' in o;
       if (!drawable) return;
+      // Birleşik ağ yerine onun çizdiği tekil parçalar taranır (her birinin kendi adı var)
+      if ((o.userData as { khProxy?: boolean }).khProxy) return void skip.push(o);
       const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material | undefined;
       if (!mesh.isMesh || !mat || !mat.visible) return void skip.push(o);
       const clear = mat.transparent && mat.opacity < 0.9 ? true : mat.transparent && 'isShaderMaterial' in mat;
@@ -222,7 +225,9 @@ export class Scanner {
       for (const [mesh, m] of saved) mesh.material = m;
       saved.clear();
     };
+    const see = camera.layers.mask;
     try {
+      camera.layers.enable(MERGED_LAYER);
       skip.forEach((o) => (o.layers.mask = 0));
       scene.background = null;
       gl.setClearColor(0, 0);
@@ -241,6 +246,7 @@ export class Scanner {
         this.collect(entries, w, h, camera, area, found);
       }
     } finally {
+      camera.layers.mask = see;
       restore();
       skip.forEach((o, i) => (o.layers.mask = masks[i]!));
       scene.background = bg;

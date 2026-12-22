@@ -133,6 +133,8 @@ export function plainReading(f: ImagingFinding): PlainReading {
         ? `Raporda ${place} için kesin olmayan (olasılık bildiren) bir ifade var.`
         : f.status === 'not-assessed'
           ? `Raporda ${place} değerlendirilemediği yazıyor: normal ya da anormal denemez.`
+          : f.unclear
+            ? `Uygulama bu cümleyi anlayamadı: normal ya da anormal demiyor. Doktoruna aynen okuyabilirsin.`
           : f.negated
             ? `Raporda ${place} için bir şeyin OLMADIĞI yazıyor; bu bir bulgu değil.`
             : `Raporda ${place} olağan (normal sınırlarda) bildirilmiş.`;

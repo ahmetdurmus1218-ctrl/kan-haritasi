@@ -205,6 +205,7 @@ def main() -> None:
     abdomen_report()
     mr_collage()
     endoscopy_report()
+    story_reports()
     mr_zip()
 
 
@@ -287,6 +288,58 @@ def abdomen_report() -> None:
     c.setFont("DejaVu", 8)
     c.drawString(20 * mm, 15 * mm, "Bu belge test amaçlı üretilmiş sentetik bir örnektir; gerçek bir kişiye ait değildir.")
     c.save()
+
+
+def report_pdf(name: str, title: str, date: str, blocks: list) -> None:
+    """Başlıklı sentetik rapor PDF'i ("Bana anlat" testleri)."""
+    c = canvas.Canvas(str(OUT / name), pagesize=A4, invariant=1)
+    c.setTitle("Sentetik radyoloji raporu")
+    y = 280 * mm
+    c.setFont("DejaVu-Bold", 13)
+    c.drawString(20 * mm, y, title)
+    y -= 8 * mm
+    c.setFont("DejaVu", 10)
+    c.drawString(20 * mm, y, f"Tetkik tarihi: {date}")
+    y -= 12 * mm
+    for head, lines in blocks:
+        c.setFont("DejaVu-Bold", 10.5)
+        c.drawString(20 * mm, y, head)
+        y -= 6 * mm
+        c.setFont("DejaVu", 10)
+        for line in lines:
+            c.drawString(24 * mm, y, line)
+            y -= 5.5 * mm
+        y -= 4 * mm
+    c.setFont("DejaVu", 8)
+    c.drawString(20 * mm, 15 * mm, "Bu belge test amaçlı üretilmiş sentetik bir örnektir; gerçek bir kişiye ait değildir.")
+    c.save()
+
+
+def story_reports() -> None:
+    report_pdf("bel-mr-raporu.pdf", "LOMBER MR İNCELEMESİ (SENTETİK)", "14.10.2026", [
+        ("KLİNİK BİLGİ:", ["Bel ağrısı."]),
+        ("BULGULAR:", [
+            "Lomber lordoz düzleşmiştir.",
+            "Vertebra korpus yükseklikleri korunmuştur.",
+            "L3-L4 düzeyinde diffüz bulging izlenmektedir.",
+            "L4-L5 düzeyinde sol foraminal protrüzyon izlenmiştir.",
+            "L5-S1 düzeyinde sağ parasantral disk hernisi izlendi, kauda ekinaya bası izlenmedi.",
+            "Konus medullaris doğaldır.",
+            "Kitle, kırık veya enfeksiyon bulgusu saptanmamıştır.",
+        ]),
+        ("SONUÇ:", ["L5-S1 disk hernisi."]),
+    ])
+    report_pdf("toraks-bt-acil-raporu.pdf", "TORAKS BT RAPORU (SENTETİK)", "02.11.2026", [
+        ("BULGULAR:", [
+            "Solda minimal pnömotoraks mevcuttur.",
+            "Sağ akciğer üst lobda 8 mm çapında nodül izlenmiştir, önceki tetkike göre boyutunda artış mevcuttur.",
+            "Plevral efüzyon veya konsolidasyon izlenmemiştir.",
+            "Mediastinal lenf nodları olağan boyutlardadır.",
+            "Mediastende varyatif konfigürasyon farklılığı mevcuttur.",
+            "Karaciğerin üst kesimi değerlendirilememiştir.",
+        ]),
+        ("SONUÇ:", ["Sol pnömotoraks. Sağ üst lobda nodül."]),
+    ])
 
 
 def mr_collage() -> None:

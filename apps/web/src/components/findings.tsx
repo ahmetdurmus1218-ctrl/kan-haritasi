@@ -20,8 +20,9 @@ export const FINDING_TONE: Record<FindingStatus, { label: string; cls: string }>
 };
 
 /** Rapor cümlesinin etiketi: "izlenmedi" (bulgu yok) olağan ifadeden de ayrı gösterilir. */
-export function findingTone(f: Pick<ImagingFinding, 'status' | 'negated'>): { label: string; cls: string } {
+export function findingTone(f: Pick<ImagingFinding, 'status' | 'negated' | 'unclear'>): { label: string; cls: string } {
   if (f.negated) return { label: 'Bulunmadı · raporda izlenmedi', cls: 'border-ink-500 text-fg-muted' };
+  if (f.unclear) return { label: 'Anlaşılamadı · doktoruna sor', cls: 'border-ink-500 text-fg-muted' };
   return FINDING_TONE[f.status];
 }
 
@@ -147,11 +148,12 @@ export function FindingList({ findings, fileId }: { findings: ImagingFinding[]; 
   };
   const sorted = [...findings].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
   const flagged = sorted.filter((f) => f.status === 'abnormal' || f.status === 'uncertain');
+  const unclear = findings.filter((f) => f.unclear).length;
   const normal = sorted.filter((f) => f.status === 'normal' || f.status === 'not-assessed');
   return (
     <div className="space-y-2">
       {flagged.length === 0 && (
-        <p className="rounded-xl border border-accent/25 bg-accent/5 p-3 text-sm text-fg-muted">Raporda dikkat çeken bir bulgu cümlesi bulunmadı; yazılanlar olağan ifadeler.</p>
+        <p className="rounded-xl border border-accent/25 bg-accent/5 p-3 text-sm text-fg-muted">{unclear ? `Dikkat çeken bir cümle seçilmedi ama ${unclear} cümleyi uygulama anlayamadı; bunlar normal sayılmaz.` : 'Raporda dikkat çeken bir bulgu cümlesi bulunmadı.'}</p>
       )}
       {findings.some((f) => f.structure === 'brain') && (
         <button type="button" className="btn-primary w-full justify-center py-2.5 text-sm sm:w-auto" onClick={() => go({ name: 'brain' })} data-testid="report-brain-map">
@@ -166,7 +168,7 @@ export function FindingList({ findings, fileId }: { findings: ImagingFinding[]; 
       {normal.length > 0 && (
         <>
           <button type="button" className="text-xs text-accent underline-offset-4 hover:underline" onClick={() => setShowNormal((v) => !v)} aria-expanded={showNormal}>
-            {showNormal ? 'Olağan / değerlendirilemedi ifadelerini gizle' : `${normal.length} olağan, “izlenmedi” ya da “değerlendirilemedi” ifadesini göster`}
+            {showNormal ? 'Olağan / değerlendirilemedi ifadelerini gizle' : unclear ? `${normal.length} olağan, değerlendirilemeyen ya da anlaşılamayan cümleyi göster` : `${normal.length} olağan, “izlenmedi” ya da “değerlendirilemedi” ifadesini göster`}
           </button>
           {showNormal && (
             <ul className="space-y-2">

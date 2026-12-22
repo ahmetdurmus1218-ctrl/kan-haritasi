@@ -14,18 +14,25 @@ import { Banner, Dialog } from '../components/ui';
 import { ThemePicker } from '../components/ThemeToggle';
 import { LocalModels } from '../components/LocalModels';
 import { AnatomyPacks } from '../components/AnatomyPacks';
+import { useWide } from '../lib/useWide';
 import { useSetting } from '../state/settings';
-import { CheckIcon, DownloadIcon, FingerprintIcon, LockIcon, ShieldIcon, SpinnerIcon, TrashIcon, UploadIcon } from '../components/icons';
+import { CheckIcon, ChevronRightIcon, DownloadIcon, FingerprintIcon, LockIcon, ShieldIcon, SpinnerIcon, TrashIcon, UploadIcon } from '../components/icons';
 
+/** Telefonda başlıklar kapalı başlar (uzun sayfa yerine kısa liste); geniş ekranda açık. */
 function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  const wide = useWide(768);
+  const [open, setOpen] = useState(wide);
   return (
-    <section className="surface p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <details className="surface group" open={open} onToggle={(e) => e.target === e.currentTarget && setOpen(e.currentTarget.open)}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
         <h2 className="font-semibold">{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
+        <span className="flex items-center gap-2 text-fg-faint">
+          {aside}
+          <ChevronRightIcon size={16} className="transition group-open:rotate-90" />
+        </span>
+      </summary>
+      <div className="px-5 pb-5 pt-1">{children}</div>
+    </details>
   );
 }
 
@@ -169,8 +176,8 @@ export function PrivacyPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6 md:px-8 md:py-10">
       <div className="mb-2">
-        <p className="label-caps mb-1.5">Gizlilik ve Güvenlik</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Verilerin nerede ve nasıl duruyor</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Ayarlar</h1>
+        <p className="mt-1 text-sm text-fg-muted">Verilerin yalnızca bu cihazda, şifreli durur.</p>
       </div>
 
       {notice && (
@@ -180,52 +187,30 @@ export function PrivacyPage() {
       )}
       {error && !modal && <Banner tone="error">{error}</Banner>}
 
-      <Section title="Veri akışı" aside={<span className="rounded-md bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">Dışarı gönderim yok</span>}>
-        <ul className="space-y-2.5">
-          <Fact>
-            Raporların {info?.platform === 'android' ? 'bu telefonda' : 'bu tarayıcıda'} işlenir (PDF okuma, fotoğraf OCR ve MR/BT/röntgen görüntülerinin (DICOM) açılması dahil) ve hiçbir sunucuya gönderilmez.
-            Güvenlik politikası (CSP) uygulamanın kendi dosyaları dışındaki adreslere bağlantıyı engeller
-            {info?.platform === 'android' ? '; Android uygulamasının internet izni de yoktur.' : '.'}
-          </Fact>
-          <Fact>
-            Ham görüntü analizi (MR/BT asimetrisi, EKG ritmi ve hızı, ultrason görüntü alanı, patoloji doku ölçümleri) de cihazda, ayrı bir iş parçacığında çalışan kural tabanlı
-            algoritmalarla yapılır. Öğrenilmiş bir yapay zekâ görüntü modeli paketlenmez ve görüntü hiçbir servise gönderilmez.
-          </Fact>
-          <Fact>Reklam, analitik, takip veya çökme raporlama servisi kullanılmıyor.</Fact>
-          <Fact>
-            Açıklamalar uygulamanın içindeki, önceden yazılmış bilgi kataloğundan gelir. Harici yapay zekâ: <strong className="text-fg">BAĞLI DEĞİL</strong>. İleride
-            eklenirse varsayılan kapalı olacak, ne gönderileceği önceden gösterilecek ve açık onayın istenecek.
-          </Fact>
-          {info?.platform !== 'android' && (
-            <Fact>
-              Uygulama dosyaları (kod ve 3D modeller) ilk açılışta barındırma sunucusundan indirilir; sunucu yalnızca IP adresini ve istenen dosya adlarını görür,
-              sağlık verini görmez.
-            </Fact>
-          )}
-          <Fact ok={false}>
-            {info?.platform === 'android'
-              ? 'Telefonun kendisi (ör. kötü amaçlı erişilebilirlik uygulamaları) ekranı okuyabilir; bu uygulama ekran görüntüsünü ve son uygulamalar önizlemesini engeller.'
-              : 'Tarayıcı eklentileri açık sayfanın içeriğini görebilir; bu teknik olarak engellenemez. Güvenmediğin eklentileri bu sayfada kapatmanı öneririz.'}
-          </Fact>
-        </ul>
+      <Section title="Profil">
+        <label htmlFor="sex" className="mb-1.5 block text-sm text-fg-muted">
+          Referans aralıkları için cinsiyet
+        </label>
+        <select
+          id="sex"
+          className="field max-w-xs"
+          value={sex}
+          onChange={(e) => {
+            const v = e.target.value as Sex;
+            setSex(v);
+            saveSex(vault, v).then(() => bump(), (err) => setError(userMessage(err)));
+          }}
+        >
+          <option value="unspecified">Belirtmek istemiyorum</option>
+          <option value="female">Kadın</option>
+          <option value="male">Erkek</option>
+        </select>
+        <p className="mt-3 text-sm text-fg-muted">
+          Raporda aralık yoksa kullanılan genel aralığı ve 3D modelde gösterilen yapıları etkiler. Kasada şifreli saklanır.
+        </p>
       </Section>
 
-      <Section title="Depolama">
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          <Stat label="Belge" value={usage ? String(usage.count) : '–'} />
-          <Stat label="Belge boyutu" value={usage ? formatBytes(usage.bytes) : '–'} />
-          <Stat label="Toplam kullanım" value={quota ? formatBytes(quota.usage) : '–'} />
-          <Stat label="Depo" value={stores?.blobBackend === 'opfs' ? 'OPFS' : 'IndexedDB'} />
-        </dl>
-        <ul className="mt-4 space-y-2.5">
-          <Fact>Her belge kendi 256 bit anahtarıyla (AES-256-GCM) şifrelenir; anahtarlar da parolandan türetilen ana anahtarla (Argon2id) korunur.</Fact>
-          <Fact ok={persisted === true || info?.platform === 'android'}>
-            {persisted === true || info?.platform === 'android'
-              ? 'Veriler kalıcı depolamada. Yine de cihaz kaybına karşı düzenli şifreli yedek almanı öneririz.'
-              : 'Tarayıcı, depolama dolarsa verileri silebilir. Aşağıdan düzenli olarak şifreli yedek al.'}
-          </Fact>
-        </ul>
-      </Section>
+      <AppearanceSection />
 
       <Section title="Kilit ve açma yöntemleri" aside={<LockIcon size={17} className="text-fg-muted" />}>
         <ul className="mb-4 divide-y divide-ink-700 rounded-xl border border-ink-600/60">
@@ -284,40 +269,6 @@ export function PrivacyPage() {
         <p className="mt-3 text-sm text-fg-muted">Hesap, oturum ya da sunucu yoktur; kasa yalnızca bu cihazda açılır. Kilitlendiğinde ana anahtar bellekten bırakılır.</p>
       </Section>
 
-      <Section title="Profil">
-        <label htmlFor="sex" className="mb-1.5 block text-sm text-fg-muted">
-          Referans aralıkları için cinsiyet
-        </label>
-        <select
-          id="sex"
-          className="field max-w-xs"
-          value={sex}
-          onChange={(e) => {
-            const v = e.target.value as Sex;
-            setSex(v);
-            saveSex(vault, v).then(() => bump(), (err) => setError(userMessage(err)));
-          }}
-        >
-          <option value="unspecified">Belirtmek istemiyorum</option>
-          <option value="female">Kadın</option>
-          <option value="male">Erkek</option>
-        </select>
-        <p className="mt-3 text-sm text-fg-muted">
-          Raporda aralık yoksa kullanılan genel aralığı ve 3D modelde gösterilen yapıları etkiler. Kasada şifreli saklanır.
-        </p>
-      </Section>
-
-      <AppearanceSection />
-
-      <Section title="Telefon ve bilgisayar arasında">
-        <p className="text-sm leading-relaxed text-fg-muted">
-          Kan Haritası'nda hesap ve sunucu yok; bu yüzden verilerin kendiliğinden eşitlenmez. Bu bilinçli bir karar: sağlık verin hiçbir sunucuya,
-          bizimkine de, gitmez. Telefondaki verileri bilgisayara (ya da tersine) taşımak için bir cihazda <strong className="text-fg">şifreli yedek</strong> al,
-          dosyayı kendi yolunla (kablo, AirDrop, kendi bulut klasörün) öbür cihaza aktar ve orada <strong className="text-fg">yedekten geri yükle</strong>. Dosya
-          yedek parolan olmadan okunamaz.
-        </p>
-      </Section>
-
       <Section title="Yedek ve dışa aktarma">
         <ul className="space-y-2.5">
           <Fact>
@@ -352,6 +303,15 @@ export function PrivacyPage() {
         </div>
       </Section>
 
+      <Section title="Telefon ve bilgisayar arasında">
+        <p className="text-sm leading-relaxed text-fg-muted">
+          Kan Haritası'nda hesap ve sunucu yok; bu yüzden verilerin kendiliğinden eşitlenmez. Bu bilinçli bir karar: sağlık verin hiçbir sunucuya,
+          bizimkine de, gitmez. Telefondaki verileri bilgisayara (ya da tersine) taşımak için bir cihazda <strong className="text-fg">şifreli yedek</strong> al,
+          dosyayı kendi yolunla (kablo, AirDrop, kendi bulut klasörün) öbür cihaza aktar ve orada <strong className="text-fg">yedekten geri yükle</strong>. Dosya
+          yedek parolan olmadan okunamaz.
+        </p>
+      </Section>
+
       <Section title="Yerel tıbbi görüntü modelleri">
         <LocalModels />
       </Section>
@@ -361,6 +321,53 @@ export function PrivacyPage() {
           <AnatomyPacks />
         </Section>
       </div>
+
+      <Section title="Gizlilik: veri akışı" aside={<span className="rounded-md bg-accent/10 px-2 py-0.5 text-xs font-medium text-accent">Dışarı gönderim yok</span>}>
+        <ul className="space-y-2.5">
+          <Fact>
+            Raporların {info?.platform === 'android' ? 'bu telefonda' : 'bu tarayıcıda'} işlenir (PDF okuma, fotoğraf OCR ve MR/BT/röntgen görüntülerinin (DICOM) açılması dahil) ve hiçbir sunucuya gönderilmez.
+            Güvenlik politikası (CSP) uygulamanın kendi dosyaları dışındaki adreslere bağlantıyı engeller
+            {info?.platform === 'android' ? '; Android uygulamasının internet izni de yoktur.' : '.'}
+          </Fact>
+          <Fact>
+            Ham görüntü analizi (MR/BT asimetrisi, EKG ritmi ve hızı, ultrason görüntü alanı, patoloji doku ölçümleri) de cihazda, ayrı bir iş parçacığında çalışan kural tabanlı
+            algoritmalarla yapılır. Öğrenilmiş bir yapay zekâ görüntü modeli paketlenmez ve görüntü hiçbir servise gönderilmez.
+          </Fact>
+          <Fact>Reklam, analitik, takip veya çökme raporlama servisi kullanılmıyor.</Fact>
+          <Fact>
+            Açıklamalar uygulamanın içindeki, önceden yazılmış bilgi kataloğundan gelir. Harici yapay zekâ: <strong className="text-fg">BAĞLI DEĞİL</strong>. İleride
+            eklenirse varsayılan kapalı olacak, ne gönderileceği önceden gösterilecek ve açık onayın istenecek.
+          </Fact>
+          {info?.platform !== 'android' && (
+            <Fact>
+              Uygulama dosyaları (kod ve 3D modeller) ilk açılışta barındırma sunucusundan indirilir; sunucu yalnızca IP adresini ve istenen dosya adlarını görür,
+              sağlık verini görmez.
+            </Fact>
+          )}
+          <Fact ok={false}>
+            {info?.platform === 'android'
+              ? 'Telefonun kendisi (ör. kötü amaçlı erişilebilirlik uygulamaları) ekranı okuyabilir; bu uygulama ekran görüntüsünü ve son uygulamalar önizlemesini engeller.'
+              : 'Tarayıcı eklentileri açık sayfanın içeriğini görebilir; bu teknik olarak engellenemez. Güvenmediğin eklentileri bu sayfada kapatmanı öneririz.'}
+          </Fact>
+        </ul>
+      </Section>
+
+      <Section title="Depolama">
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <Stat label="Belge" value={usage ? String(usage.count) : '–'} />
+          <Stat label="Belge boyutu" value={usage ? formatBytes(usage.bytes) : '–'} />
+          <Stat label="Toplam kullanım" value={quota ? formatBytes(quota.usage) : '–'} />
+          <Stat label="Depo" value={stores?.blobBackend === 'opfs' ? 'OPFS' : 'IndexedDB'} />
+        </dl>
+        <ul className="mt-4 space-y-2.5">
+          <Fact>Her belge kendi 256 bit anahtarıyla (AES-256-GCM) şifrelenir; anahtarlar da parolandan türetilen ana anahtarla (Argon2id) korunur.</Fact>
+          <Fact ok={persisted === true || info?.platform === 'android'}>
+            {persisted === true || info?.platform === 'android'
+              ? 'Veriler kalıcı depolamada. Yine de cihaz kaybına karşı düzenli şifreli yedek almanı öneririz.'
+              : 'Tarayıcı, depolama dolarsa verileri silebilir. Aşağıdan düzenli olarak şifreli yedek al.'}
+          </Fact>
+        </ul>
+      </Section>
 
       <Section title="Hakkında ve lisanslar">
         <p className="text-sm text-fg-muted">Kullanılan açık kaynak bileşenler, 3D model kaynakları (HuBMAP CC BY 4.0, BodyParts3D CC BY-SA 2.1 JP, anatomi paketlerinde Z-Anatomy CC BY-SA 4.0) ve tıbbi uyarılar.</p>
@@ -582,6 +589,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function AppearanceSection() {
   const [body, setBody] = useSetting('bodyModel');
+  const [home, setHome] = useSetting('homeStyle');
   return (
     <Section title="Görünüm">
       <p className="mb-2 text-sm text-fg-muted">Tema (3D sahnenin ışığı ve arka planı da uyar)</p>
@@ -594,6 +602,10 @@ function AppearanceSection() {
         <option value="female">Kadın</option>
         <option value="male">Erkek</option>
       </select>
+      <label className="mt-4 flex min-h-11 items-center justify-between gap-3 text-sm">
+        Sade ana ekran (3B vücut olmadan)
+        <input type="checkbox" className="h-5 w-5 accent-accent" checked={home === 'simple'} onChange={(e) => setHome(e.target.checked ? 'simple' : 'full')} />
+      </label>
       <p className="mt-3 text-sm text-fg-muted">Bu seçimler yalnızca bu cihazda, tercih olarak saklanır; sağlık verisi içermez.</p>
     </Section>
   );

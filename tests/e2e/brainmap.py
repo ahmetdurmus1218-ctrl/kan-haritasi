@@ -140,7 +140,7 @@ with sync_playwright() as p:
     # Ana sayfa: beyin raporu kısa yolu
     page.goto(URL + "#/")
     page.get_by_role("heading", name="Vücudum nasıl?").wait_for()
-    home_card = page.get_by_role("button", name=re.compile("Beyin raporun"))
+    home_card = page.get_by_role("link", name=re.compile("Beyin raporun"))
     home_card.wait_for()
     check("dikkat çeken cümle" in home_card.inner_text(), "ana sayfa: beyin raporu kartı")
     home_card.click()

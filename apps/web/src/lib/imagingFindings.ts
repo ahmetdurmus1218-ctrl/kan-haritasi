@@ -41,6 +41,8 @@ export interface ImagingFinding {
   severity?: 'mild' | 'moderate' | 'severe';
   /** Önceki tetkikle karşılaştırma ifadesi ("önceki tetkike göre artmış", "stabil"). */
   temporal?: 'new' | 'stable' | 'increased' | 'decreased' | 'resolved';
+  /** Tanınan bir bulgu yok ama cümle açıkça "olağan" ya da "yok" da demiyor: normal SAYILMAZ, kullanıcıya böyle söylenir. */
+  unclear?: true;
   /** Öneri cümlesi ("kontrol önerilir", "klinik korelasyon"). */
   recommendation: boolean;
 }
@@ -62,7 +64,7 @@ export function temporalOf(norm: string): ImagingFinding['temporal'] {
   if (/\b(yeni (gelisen|ortaya cikan|olusan)|onceki tetkikte (izlenmeyen|bulunmayan|olmayan))/.test(norm)) return 'new';
   if (/\b(kaybolmus|rezolusyon|tamamen gerilemis|artik izlenmemektedir)/.test(norm)) return 'resolved';
   if (!COMPARE.test(norm)) return undefined;
-  if (/\b(artmis|buyumus|ilerlemis|progresyon|genislemis|belirginlesmis)/.test(norm)) return 'increased';
+  if (/\b(artmis|artis|buyume|buyumus|ilerlemis|progresyon|genislemis|belirginlesmis)/.test(norm)) return 'increased';
   if (/\b(azalmis|kuculmus|gerilemis|regresyon)/.test(norm)) return 'decreased';
   return undefined;
 }
@@ -95,7 +97,7 @@ const lungLobe = (lobe: 'upper' | 'lower') => (side?: Side) => (side === 'left' 
 const PLACES: Place[] = [
   // Baş-boyun: kulak, sinüs, göz, hipofiz (beyin bölümlerinden önce)
   { words: ['temporal kemik', 'mastoid', 'ic kulak', 'orta kulak', 'dis kulak yolu', 'koklea', 'ic akustik', 'kulak'], structure: 'ear', label: 'Kulak / temporal kemik', ctx: 'head' },
-  { words: ['frontal sinus', 'maksiller sinus', 'etmoid', 'sfenoid sinus', 'paranazal', 'sinuzit', 'nazal kavite', 'konka'], structure: 'airways', label: 'Paranazal sinüsler', ctx: 'head' },
+  { words: ['frontal sinus', 'maksiller sinus', 'etmoid', 'sfenoid sinus', 'paranazal', 'sinuzit', 'nazal kavite', 'nazal septum', 'septum nazi', 'konka'], structure: 'airways', label: 'Paranazal sinüsler', ctx: 'head' },
   { words: ['retina'], structure: 'eyes', part: 'retina', label: 'Retina', ctx: 'head' },
   { words: ['optik sinir', 'optik kiazma', 'kiazma'], structure: 'eyes', part: 'optic-nerve', label: 'Optik sinir', ctx: 'head' },
   { words: ['lens'], structure: 'eyes', part: 'lens', label: 'Göz merceği', ctx: 'head' },
@@ -136,7 +138,7 @@ const PLACES: Place[] = [
   { words: ['orta lob'], structure: 'lungs', part: 'right-middle', label: 'Sağ akciğer orta lobu', ctx: 'chest' },
   { words: ['alt lob'], structure: 'lungs', part: lungLobe('lower'), label: 'Akciğer alt lobu', ctx: 'chest' },
   { words: ['hiler', 'hilus'], structure: 'lungs', part: 'hilum', label: 'Akciğer kökü (hilus)', ctx: 'chest' },
-  { words: ['akciger', 'pulmoner', 'plevra', 'parankim', 'bronsiektazi', 'bronsiyal', 'bronkovaskuler', 'kostofrenik'], structure: 'lungs', label: 'Akciğer', ctx: 'chest' },
+  { words: ['akciger', 'pulmoner', 'plevra', 'parankim', 'bronsiektazi', 'bronsiyal', 'bronkovaskuler', 'kostofrenik', 'pnomotoraks'], structure: 'lungs', label: 'Akciğer', ctx: 'chest' },
   { words: ['trakea'], structure: 'airways', label: 'Soluk borusu', ctx: 'chest' },
   { words: ['sol ventrikul'], structure: 'heart', part: 'left-ventricle', label: 'Sol karıncık', ctx: 'chest' },
   { words: ['sag ventrikul'], structure: 'heart', part: 'right-ventricle', label: 'Sağ karıncık', ctx: 'chest' },
@@ -146,6 +148,7 @@ const PLACES: Place[] = [
   { words: ['aort kapak', 'aortik kapak'], structure: 'heart', part: 'aortic-valve', label: 'Aort kapağı', ctx: 'chest' },
   { words: ['trikuspit', 'triküspit'], structure: 'heart', part: 'tricuspid', label: 'Triküspit kapak', ctx: 'chest' },
   { words: ['interventrikuler septum', 'septal'], structure: 'heart', part: 'septum', label: 'Karıncıklar arası bölme', ctx: 'chest' },
+  { words: ['koroner'], structure: 'coronary-arteries', label: 'Kalbi besleyen damarlar (koroner)', ctx: 'chest' },
   { words: ['kalp', 'kardiyak', 'perikard', 'kardiyotorasik', 'kardiyomegali'], structure: 'heart', label: 'Kalp', ctx: 'chest' },
   { words: ['arkus aorta', 'aortik ark'], structure: 'aorta', part: 'aortic arch', label: 'Aort kavsi', ctx: 'chest' },
   { words: ['asendan aorta', 'cikan aorta'], structure: 'aorta', part: 'ascending aorta', label: 'Çıkan aort', ctx: 'chest' },
@@ -207,7 +210,7 @@ const PLACES: Place[] = [
   { words: ['femur', 'patella', 'uyluk'], structure: 'bones', part: sided('femur'), label: 'Uyluk kemiği', ctx: 'limb' },
   { words: ['tibia', 'fibula', 'kaval'], structure: 'bones', part: sided('leg'), label: 'Bacak kemikleri', ctx: 'limb' },
   { words: ['talus', 'kalkaneus', 'metatars', 'ayak bilegi', 'ayak'], structure: 'bones', part: sided('foot'), label: 'Ayak kemikleri', ctx: 'limb' },
-  { words: ['humerus', 'rotator', 'supraspinatus', 'glenoid', 'omuz'], structure: 'bones', part: sided('humerus'), label: 'Omuz / kol kemiği', ctx: 'limb' },
+  { words: ['humerus', 'rotator', 'supraspinatus', 'glenoid', 'akromi', 'omuz'], structure: 'bones', part: sided('humerus'), label: 'Omuz / kol kemiği', ctx: 'limb' },
   { words: ['radius', 'ulna', 'dirsek', 'onkol'], structure: 'bones', part: sided('forearm'), label: 'Ön kol kemikleri', ctx: 'limb' },
   { words: ['karpal', 'skafoid', 'el bilegi', 'metakarp', 'falanks'], structure: 'bones', part: sided('hand'), label: 'El kemikleri', ctx: 'limb' },
   { words: ['asetabul', 'kalca', 'iliak kanat', 'pubis', 'iskiyum'], structure: 'bones', part: 'pelvis', label: 'Kalça / leğen kemiği', ctx: 'pelvis' },
@@ -250,22 +253,27 @@ const REGION_CTX: Record<string, Context[]> = {
   kolon: ['abdomen', 'pelvis'],
 };
 
+/** "izlenmedi, saptanmamıştır, görülmüyor, gözlenmemekte…": bütün zaman ve kip ekleriyle. ("izlenEmedi" ayrıdır: değerlendirilemedi.) */
 const NEGATION =
-  /\b(izlenmedi|izlenmemis|izlenmemektedir|saptanmadi|saptanmamis|gorulmedi|gorulmemis|gozlenmedi|rastlanmadi|yoktur|bulunmamaktadir|mevcut degil|dikkati cekmedi|ekarte edildi|yok)\b/;
+  /\b(izlen|saptan|gorul|gozlen|rastlan|bulun|secil|sectir|tespit edil|tarif edil|eslik et|dikkati? cek|goster|uyumlu degil)(me|mi|ma|mu)(di|dik|mis|mistir|mekte|mektedir|makta|maktadir|mekle|yor|yen|yan)\b|\b(saptanmiyor|izlenmiyor|gorulmuyor|gozlenmiyor|bulunmuyor|yok|yoktur|yoktu|mevcut degil(dir)?|degildir|ekarte edil(di|mistir)|dislan(di|mistir)|negatif(tir)?)\b|\bne\b.*\bne de\b/;
 /** Olağan ifadeler (ekleriyle: "sağlamdır", "doğaldır", "korunmuştur"). */
-const NORMAL = /\b(olagan|dogal|normal|korunmus|simetri|duzgun|sinirlar|intakt|saglam|mevcut degil)/;
+const NORMAL = /\b(olagan|dogal|normal|korunmus|simetri|duzgun|sinirlar|intakt|saglam|acik(tir)?\b|yeterli|homojen|duzenli|konumunda)/;
 /** "Değerlendirilemedi", "izlenemedi", "ayırt edilemedi": bilgi yok (normal DEĞİL). */
 const NOT_ASSESSED = /\b(degerlendirilemedi|degerlendirilememistir|degerlendirilemiyor|degerlendirilemez|degerlendirme disi|ayirt edilemedi|ayirt edilememistir|izlenemedi|izlenememistir|secilemedi|gorulemedi|incelenemedi)/;
-const UNCERTAIN = /\b(supheli|olasi|olasilikla|dusundurur|dusundurmektedir|ekarte edilemedi|ayirici tani|lehine|ile uyumlu olabilir|ile uyumlu olabilecek|dusunulmustur|belirsiz)\b|\?/;
+const UNCERTAIN = /\b(supheli|olasi|olasilikla|dusundurur|dusundurmektedir|ekarte edilemedi|ayirici tani|lehine|dusunulebilir|dislanama(z|di|mistir|maktadir)|olabilir|ile uyumlu olabilir|ile uyumlu olabilecek|dusunulmustur|belirsiz)\b|\?/;
 const ABNORMAL =
-  /\b(genis|genislemis|daralmis|daralma|kalinlasmis|kalinlasma|artmis|artis|azalmis|azalma|buyumus|bozulmus|kayb|duzlesme|egrilik|siddetli|belirgin|hafif|minimal|orta derece|ileri derece|odak|odaklar|alan|alanlar|patolojik|anormal|asimetri|yirtik|kopma|sivi|kist|kitle|nodul|tas)\b/;
-/** Patoloji, endoskopi, EKG ve solunum/kemik testlerinde dikkat çeken ifadeler (ekleriyle: "erozyonlar", "bloğu"). */
+  /\b(genis|daralma|kalinlasma|artis|azalma|kayb|duzlesme|egrilik|siddetli|belirgin|hafif|minimal|orta derece|ileri derece|odak|odaklar|alan|alanlar|patolojik|anormal|asimetri|yirtik|kopma|sivi|kist|kitle|nodul|tas)\b|\b(normal|dogal|olagan) degil/;
+/** Ekleriyle aranan ifadeler: patoloji, endoskopi, EKG, solunum/kemik testleri ("erozyonlar", "bloğu") ve sözlükte olmayan, atlanması tehlikeli bulgular ("pnömotoraks", "emboli"). */
 const ABNORMAL_STEM =
-  /\b(displazi|metaplazi|polip|ulser|erozyon|hiperemi|gastrit|kolit|ozofajit|duodenit|adenom|karsinom|malign|atipi|blok|blog|tasikardi|bradikardi|aritmi|fibrilasyon|ekstrasistol|obstrukti|obstruksiyon|restrikti|restriksiyon|osteopeni|osteoporoz|hipermetabolik)/;
+  /\b(displazi|metaplazi|polip|ulser|erozyon|hiperemi|gastrit|kolit|ozofajit|duodenit|adenom|karsinom|malign|atipi|blok|blog|tasikardi|bradikardi|aritmi|fibrilasyon|ekstrasistol|obstrukti|obstruksiyon|restrikti|restriksiyon|osteopeni|osteoporoz|hipermetabolik|genislemis|daralmis|kalinlasmis|artmis|azalmis|buyumus|kuculmus|bozulmus|duzlesmis|silinmis|emboli|dolum defekt|tromb|diseksiyon|pnomotoraks|pnomoni|infiltra|kanama|hemoraji|hematom|apandisit|kolesistit|pankreatit|divertikul|ileus|perforasyon|serbest hava|abse|metastaz|tumor|myom|miyom|hemanjiom|lipom|deviye|deviasyon|sekel|demiyelin|ruptur|basi|basmak|hidrosefali|bronsiektazi|fibrozis|sinuzit|polipoz|spondilolist|listezis|varikosel|hidrosel|endometrioz|splenomegali|kardiyomegali|yetmezlik|yetersizlik|prolaps|hipertrofi|dikkati? cek(mekte|mis|ti\b)|ektazi|bronsektazi|kondromalazi|dilate|dilatasyon|malazi|tiroidit|artrit|bursit|tendin|heterojen|kaymis|kayma|kaybi|artisi|azalmasi|kalinlasmasi|daralmasi|genislemesi|bos gorunum|empty|spikul|skleroz|sklerotik|litik|nekroz|kavite|koleksiyon|dejenere|protez|stent|opere|postoperatif|rezeksiyon)/;
+/** Bedende tek olan organlar: "sol hipofiz" denmez. */
+const SINGLE = new Set(['pituitary', 'liver', 'gallbladder', 'pancreas', 'spleen', 'stomach', 'esophagus', 'small-intestine', 'large-intestine', 'uterus', 'prostate', 'thyroid', 'heart', 'aorta', 'airways', 'spinal-cord']);
 /** Sözlükte "dikkat" anlamı taşımayan terimler. */
 const NEUTRAL_TERMS = new Set(['dogal', 'klinik-korelasyon', 'sinus-ritmi']);
 /** Yapı adı olan terimler: tek başına bulgu değildir ("ön çapraz bağ sağlamdır"). */
 const STRUCTURAL_TERMS = new Set(['ligament', 'foramen', 'plevral', 'lenf', 'menisk', 'tendinit', 'kontrast', 'difuzyon', 'mukoza', 'qt', 'st', 'fev1', 'dlco', 't-skoru', 'birads', 'suv']);
+
+const RADS_TERMS = new Set(['birads', 'bi-rads']);
 
 /** Rapor başlığı, imza ve alt bilgi satırları bulgu değildir. */
 const BOILERPLATE = /^(hasta|adi soyadi|protokol|tetkik tarihi|rapor tarihi|tarih|dr |uzm|prof|doc|imza|elektronik olarak|bu belge|sayfa \d)|test amacli|sentetik/;
@@ -321,27 +329,71 @@ function sentences(section: ReportSection): string[] {
     .filter((s) => s.split(/\s+/).length >= 2 && /[a-zçğıöşü]/i.test(s));
 }
 
+/** Yan cümlenin kendi yüklemi var mı ("… izlendi", "… doğaldır")? Yoksa sıralamanın parçasıdır. */
+const PREDICATE = /(di|du|ti|tu|mis|mus|mistir|mustur|mekte|makta|mektedir|maktadir|yor|dir|dur|tir|tur|var|mevcut|yok|olup)$/;
+const NOT_PREDICATE = /(fraktur|ruptur|striktur|kontur|vertikal|raundu)$/;
+/** Olumlu sayılmasını sağlayan niteleme: "hafif protrüzyon, stenoz izlenmedi" cümlesinde protrüzyon vardır. */
+const AFFIRMED = /\b(hafif|minimal|milimetrik|orta derece|ileri derece|grade|evre|\d+ ?(mm|cm))\b/;
+/** Ölçekli meme/tiroid/prostat/karaciğer kategorileri: 1–2 olağan ya da iyi huylu sayılır, 0 ek inceleme ister. */
+const RADS = /\b(?:bi|ti|pi|li|o)[ -]?rads ?(?:kategori ?)?(\d)/;
+
+interface Clause {
+  norm: string;
+  negated: boolean;
+  /** Olağan deniyor ("doğaldır"); yüklemsiz sıra öğeleri sonraki yan cümleninkini alır. */
+  normal: boolean;
+}
+
+/**
+ * Cümlenin yan cümleleri ve her birinin yadsınıp yadsınmadığı. Türkçede yüklem sonda olduğundan sıralamanın
+ * tamamı son yükleme bağlıdır: "kitle, kanama veya enfarkt izlenmedi" → üçü de YOK.
+ * (normalizeText noktalama işaretlerini sildiği için bölme özgün cümlede yapılır.)
+ */
+function clausesOf(sentence: string): Clause[] {
+  const out = sentence
+    .replace(/(\d),(\d)/g, '$1.$2')
+    .split(/[,;]|\s(?:ve|ile birlikte)\s|(?<=\solup)\s/i)
+    .map((c) => normalizeText(c))
+    .filter(Boolean)
+    .map((norm) => ({ norm, negated: NEGATION.test(norm), normal: NORMAL.test(norm) && !/\b(normal|dogal|olagan) degil/.test(norm) }));
+  for (let i = out.length - 2; i >= 0; i--) {
+    const c = out[i]!;
+    const own = PREDICATE.test(c.norm) && !NOT_PREDICATE.test(c.norm);
+    if (c.negated || c.normal || own || AFFIRMED.test(c.norm)) continue;
+    c.negated = out[i + 1]!.negated;
+    c.normal = out[i + 1]!.normal;
+  }
+  return out;
+}
+
+/** Cümlede VAR olduğu söylenen kısım (yadsınan ve değerlendirilemeyen yan cümleler çıkarılmış), normalize. */
+export function affirmedText(sentence: string): string {
+  return clausesOf(sentence)
+    .filter((c) => !c.negated && !NOT_ASSESSED.test(c.norm))
+    .map((c) => c.norm)
+    .join(' ');
+}
+
+/** Cümle açıkça "yok" ya da "olağan" diyor mu? Demiyorsa ve tanınan bir bulgu da yoksa anlaşılmamış demektir. */
+const saysNormal = (sentence: string) => clausesOf(sentence).some((c) => c.negated || c.normal) || /\b(?:bi|ti|pi|li|o)[ -]?rads ?(?:kategori ?)?[12]/.test(normalizeText(sentence));
+
 function statusOf(sentence: string): FindingStatus {
   // Virgülle ayrılmış yan cümlelerin her biri ayrı değerlendirilir: "protrüzyon izlendi, stenoz izlenmedi".
-  // (normalizeText noktalama işaretlerini sildiği için bölme özgün cümlede yapılır.)
-  const clauses = sentence
-    .split(/[,;]|\s(?:ve|ile birlikte)\s/i)
-    .map((c) => normalizeText(c))
-    .filter(Boolean);
   let abnormal = false;
   let uncertain = false;
   let notAssessed = false;
-  for (const c of clauses) {
+  for (const { norm: c, negated, normal } of clausesOf(sentence)) {
     if (NOT_ASSESSED.test(c)) {
       notAssessed = true;
       continue;
     }
-    const terms = findTerms(c).filter((t) => !NEUTRAL_TERMS.has(t.key));
+    const rads = RADS.exec(c)?.[1];
+    const terms = findTerms(c).filter((t) => !NEUTRAL_TERMS.has(t.key) && !(rads && RADS_TERMS.has(t.key)));
     const strong = terms.some((t) => !STRUCTURAL_TERMS.has(t.key));
-    const neg = NEGATION.test(c);
-    const normal = NORMAL.test(c);
-    if (UNCERTAIN.test(c) && !neg) uncertain = true;
-    if (neg) continue;
+    if (UNCERTAIN.test(c) && !negated) uncertain = true;
+    if (rads === '0') uncertain = true;
+    if (rads && Number(rads) >= 3) abnormal = true;
+    if (negated) continue;
     if (strong || ((terms.length || ABNORMAL.test(c) || ABNORMAL_STEM.test(c)) && !normal)) abnormal = true;
   }
   if (uncertain) return 'uncertain';
@@ -398,11 +450,18 @@ export function extractFindings(text: string, region?: string): ImagingFinding[]
       }
       // Bölüm modelde yoksa (ör. tiroid şematik) yalnızca yapı kullanılır
       if (structure && part && !partsOf(structure).some((d) => d.key === part) && structure !== 'aorta') part = undefined;
-      if (where && side && side !== 'both' && !/^(sag|sol) /i.test(normalizeText(where)))
-        where = `${side === 'right' ? 'Sağ' : 'Sol'} ${where.charAt(0).toLocaleLowerCase('tr')}${where.slice(1)}`;
+      if (where && side && side !== 'both' && !/\b(sag|sol)\b/.test(normalizeText(where)))
+        // Çift organ ve beyin lobu "Sol frontal lob"; tek organ ve omurga "Hipofiz (sol taraf)", "L5–S1 seviyesi (sol taraf)"
+        where =
+          lvl || (SINGLE.has(structure ?? '') && !/sinüsler$/.test(where)) || (structure === 'brain' && !part)
+            ? `${where} (${side === 'right' ? 'sağ' : 'sol'} taraf)`
+            : `${side === 'right' ? 'Sağ' : 'Sol'} ${where.charAt(0).toLocaleLowerCase('tr')}${where.slice(1)}`;
       if (where && side === 'both') where = `${where} (iki taraf)`;
-      const main = terms.find((t) => !NEUTRAL_TERMS.has(t.key));
-      const label = `${where ?? 'Genel'} · ${main ? main.term : STATUS_WORD[status]}`;
+      // Başlık, cümlede VAR denen terimden gelir ("disk hernisi izlendi, stenoz izlenmedi" → herni)
+      const present = status === 'abnormal' || status === 'uncertain' ? findTerms(affirmedText(s)) : [];
+      const main = [...present, ...terms].find((t) => !NEUTRAL_TERMS.has(t.key));
+      const unclear = status === 'normal' && !saysNormal(s) && !RECOMMEND.test(norm);
+      const label = `${where ?? 'Genel'} · ${main ? main.term : unclear ? 'sınıflandırılamadı' : STATUS_WORD[status]}`;
       out.push({
         text: s,
         section: section.kind,
@@ -420,6 +479,7 @@ export function extractFindings(text: string, region?: string): ImagingFinding[]
         negated: status === 'normal' && NEGATION.test(norm),
         severity: status === 'normal' || status === 'not-assessed' ? undefined : severityOf(norm),
         temporal: temporalOf(norm),
+        ...(unclear ? { unclear } : {}),
         recommendation: RECOMMEND.test(norm),
       });
     }

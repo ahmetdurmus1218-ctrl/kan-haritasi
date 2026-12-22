@@ -4,7 +4,6 @@ import { systemById } from '@kh/catalog';
 import { useVault } from '../state/VaultContext';
 import { useImmersive } from '../state/immersive';
 import { type Route, go, hrefFor } from '../state/router';
-import { useSetting } from '../state/settings';
 import { useHealthModel } from '../lib/analysisBridge';
 import { bodySummary, organName } from '../lib/summary';
 import { TONE } from '../lib/tone';
@@ -30,10 +29,10 @@ import {
   FileTextIcon,
   BellIcon,
   LockIcon,
+  MenuIcon,
   NetworkIcon,
   PlusIcon,
   SearchIcon,
-  UserIcon,
 } from '../components/icons';
 
 type NavKey = 'home' | 'mybody' | 'anatomylab' | 'simlab' | 'results' | 'images' | 'timeline' | 'documents' | 'settings' | 'explore' | 'brain';
@@ -75,6 +74,13 @@ export const GROUPS: Group[] = [
   { key: 'reports', label: 'Raporlar', icon: FileTextIcon, items: ['documents', 'images'] },
   { key: 'journey', label: 'Serüven', icon: HeartPulseIcon, items: ['explore', 'brain'] },
   { key: 'settings', label: 'Ayarlar', icon: GearIcon, items: ['settings'] },
+];
+
+/** Menü: telefonda alt çubukta olmayan sayfalar, amaçlarına göre üç kümede. */
+const MENU: { title: string; items: NavKey[] }[] = [
+  { title: 'Kayıtlarım', items: ['documents', 'images', 'timeline', 'mybody'] },
+  { title: 'Vücudu öğren', items: ['brain', 'anatomylab', 'simlab'] },
+  { title: 'Uygulama', items: ['settings'] },
 ];
 
 export function activeKey(route: Route): NavKey | 'add' {
@@ -162,16 +168,13 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const active = activeKey(route);
   const group = groupOf(active);
   const groupDef = GROUPS.find((g) => g.key === group)!;
-  const [homeStyle, setHomeStyle] = useSetting('homeStyle');
 
   // Keşfet'te telefonun üst çubuğu gizlenir (3B sahne kendi gezinme yolunu gösterir); "yalnızca model"
   // kipinde ise tüm çerçeve gizlenir.
   const immersive = useImmersive();
   const explore = route.name === 'body' || route.name === 'simulation';
-  /** Telefonda ekranın tamamı içeriğe kalsın: 3B keşif, iç dünya, atlas ve tek sonuç sayfasında bölüm sekmeleri gizlenir. */
   /** Kendi üst ve alt çubuğu olan tam ekran sayfalar. */
   const own = route.name === 'interior' || route.name === 'story';
-  const focused = explore || own || route.name === 'atlas' || route.name === 'result' || (route.name === 'home' && homeStyle === 'simple');
   const [searching, setSearching] = useState(false);
   const [sheet, setSheet] = useState<null | 'systems' | 'notices' | 'more'>(null);
 
@@ -221,6 +224,27 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const tab = (on: boolean) => `flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${on ? 'text-accent' : 'text-fg-muted'}`;
   const pill = (on: boolean) => `flex h-8 w-14 items-center justify-center rounded-full transition ${on ? 'bg-accent/15 shadow-[0_0_16px_-4px_var(--color-accent)]' : ''}`;
 
+  const tabLink = (key: string, label: string, Icon: IconC, to: Route, on: boolean) => (
+    <a href={hrefFor(to)} aria-current={on ? 'page' : undefined} className={tab(on)} data-tab={key}>
+      <span className={pill(on)}>
+        <Icon size={21} />
+      </span>
+      {label}
+    </a>
+  );
+  // Menüden başka sayfaya geçerken eskisinin gecikmeli "kapandı" olayı yeni açılanı kapatmasın
+  const closeSheet = (which: string) => setSheet((now) => (now === which ? null : now));
+  const menuTile = (label: string, Icon: IconC, run: () => void, on = false) => (
+    <li key={label}>
+      <button type="button" onClick={run} aria-current={on ? 'page' : undefined} className={`flex min-h-14 w-full items-center gap-2.5 rounded-2xl border px-3 text-left text-[14px] leading-tight text-fg transition ${on ? 'border-accent/60 bg-accent/10' : 'border-ink-600/70 bg-ink-800/60 hover:border-ink-500'}`}>
+        <span className="shrink-0 text-accent">
+          <Icon size={19} />
+        </span>
+        <span className="min-w-0">{label}</span>
+      </button>
+    </li>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Masaüstü / tablet üst çubuğu: logo · bölümler · araçlar · çevrimdışı */}
@@ -258,7 +282,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
             <LockIcon size={17} />
           </button>
           <ThemeToggle className="icon-btn h-10 w-10" />
-          <button type="button" onClick={() => setSheet('more')} className="icon-btn h-10 w-10 text-xl leading-none" aria-label="Daha fazla" title="Daha fazla">⋯</button>
+          <button type="button" onClick={() => setSheet('more')} className="icon-btn h-10 w-10 text-xl leading-none" aria-label="Menü" title="Menü">⋯</button>
           <span className="kh-offline ml-1 hidden lg:inline-flex" title="İnternet kullanılmaz: veriler yalnızca bu cihazda, şifreli">
             <i aria-hidden="true" /> <span className="sr-only min-[1560px]:not-sr-only">Çevrimdışı Mod</span>
           </span>
@@ -266,85 +290,67 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       </header>
       {!immersive && <div className={`hidden md:block ${own ? 'landphone:!hidden' : ''}`}>{subnav}</div>}
 
-      {/* Telefon: başlık (geri · sayfa adı · kilit · profil · daha fazla); 3B keşifte gizlenir, sahne kendi gezinme yolunu gösterir */}
+      {/* Telefon: başlık (geri · sayfa adı · ara); bölümler yalnız alt çubukta. 3B keşifte gizlenir, sahne kendi başlığını gösterir */}
     {!immersive && !explore && !own && <header className="flex shrink-0 items-center justify-between gap-2 border-b border-ink-700 px-4 py-2 md:hidden">
       {home ? <div className="flex items-center gap-2 font-semibold"><BrandLogo size={30}/>Kan Haritası</div> :
         <><button className="min-h-11 min-w-14 text-sm text-accent" onClick={back}>‹ Geri</button>
         <span className="truncate text-sm font-semibold">{title}</span></>}
-      <div className="flex shrink-0 items-center">
-        <button type="button" className="icon-btn h-11 w-10" onClick={lock} aria-label="Kilitle"><LockIcon size={18} /></button>
-        <a href={hrefFor({ name: 'privacy' })} className="icon-btn h-11 w-10" aria-label="Profil, ayarlar ve gizlilik"><UserIcon size={18} /></a>
-        <button className="min-h-11 rounded-xl pl-2 text-sm text-fg-muted" onClick={()=>setSheet('more')}>Daha fazla</button>
-      </div>
+      <button type="button" className="icon-btn h-11 w-11" onClick={() => setSearching(true)} aria-label="Ara"><SearchIcon size={19} /></button>
     </header>}
-    {!immersive && !focused && (
-      <div className="kh-mtop shrink-0 pt-1 md:hidden">
-        <nav className="kh-mnav" aria-label="Bölümler">
-          {GROUPS.filter((g) => g.key !== 'settings').map((g) => (
-            <a key={g.key} href={hrefFor(groupRoute(g))} aria-current={g.key === group ? 'page' : undefined} className={`kh-mtab ${g.key === group ? 'is-active' : ''}`} data-nav={g.key}>
-              <g.icon size={20} />
-              <span>{g.label}</span>
-            </a>
-          ))}
-        </nav>
-        {subnav}
-      </div>
-    )}
     <main className={`min-h-0 flex-1 overflow-y-auto ${hidden ? 'privacy-veil' : ''}`}>{children}</main>
 
-      {/* Mobil alt çubuk: Ana Ekran · Sistemler · (+ Dosya Yükle) · Sonuçlar · Ayarlar */}
+      {/* Telefon: tek gezinme çubuğu. Ana Ekran · Vücut · (+ Dosya Yükle) · Sonuçlar · Menü */}
       <div className={`px-3 pb-2 pt-1 md:hidden ${immersive || own ? 'hidden' : 'block'}`}>
         <nav className="kh-bottombar safe-bottom grid grid-cols-5 px-1" aria-label="Ana gezinme">
-          <a href={hrefFor({ name: 'home' })} aria-current={active === 'home' ? 'page' : undefined} className={tab(active === 'home')}>
-            <span className={pill(active === 'home')}>
-              <HomeIcon size={21} />
-            </span>
-            Ana Ekran
-          </a>
-          <button type="button" onClick={() => setSheet('systems')} aria-haspopup="dialog" className={tab(false)}>
-            <span className={pill(false)}>
-              <NetworkIcon size={21} />
-            </span>
-            Sistemler
-          </button>
+          {tabLink('home', 'Ana Ekran', HomeIcon, { name: 'home' }, group === 'home')}
+          {tabLink('body', 'Vücut', BodyIcon, { name: 'body' }, active === 'explore')}
           <a href={hrefFor({ name: 'add' })} aria-current={active === 'add' ? 'page' : undefined} className="flex min-h-[58px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-fg">
             <span className="kh-fab -mt-7 flex h-[56px] w-[56px] items-center justify-center rounded-full">
               <PlusIcon size={26} />
             </span>
             Dosya Yükle
           </a>
-          <a href={hrefFor({ name: 'results' })} aria-current={active === 'results' ? 'page' : undefined} className={tab(active === 'results')}>
-            <span className={pill(active === 'results')}>
-              <FileTextIcon size={21} />
+          {tabLink('results', 'Sonuçlar', FileTextIcon, { name: 'results' }, active === 'results' || active === 'documents' || active === 'timeline')}
+          <button type="button" onClick={() => setSheet('more')} aria-haspopup="dialog" className={tab(false)}>
+            <span className={pill(false)}>
+              <MenuIcon size={21} />
             </span>
-            Sonuçlar
-          </a>
-          <a href={hrefFor({ name: 'privacy' })} aria-current={active === 'settings' ? 'page' : undefined} className={tab(active === 'settings')}>
-            <span className={pill(active === 'settings')}>
-              <GearIcon size={21} />
-            </span>
-            Ayarlar
-          </a>
+            Menü
+          </button>
         </nav>
       </div>
 
-    <Sheet open={sheet==='more'} onClose={()=>setSheet(null)} title="Daha fazla">
-      <div className="grid gap-1">
-        <div className="flex flex-wrap gap-2">
-          <button className="btn-ghost min-h-11" onClick={()=>{setSheet(null);setSearching(true)}}>Ara</button>
-          <button className="btn-ghost min-h-11" onClick={()=>setSheet('notices')}>Bildirimler</button>
+    <Sheet open={sheet === 'more'} onClose={() => closeSheet('more')} title="Menü">
+      <div className="space-y-5 pb-2" data-testid="menu-sheet">
+        {MENU.map((sec) => (
+          <section key={sec.title} aria-label={sec.title}>
+            <h3 className="mb-1 text-[13px] font-semibold text-fg-faint">{sec.title}</h3>
+            <ul className="grid grid-cols-2 gap-2">
+              {sec.items.map((k) => {
+                const it = ITEMS[k];
+                return menuTile(it.label, it.icon, () => sheetGo(it.route), k === active);
+              })}
+              {sec.title === 'Vücudu öğren' && menuTile('Sistemler', NetworkIcon, () => setSheet('systems'))}
+              {sec.title === 'Uygulama' && (
+                <>
+                  {menuTile('Bildirimler', BellIcon, () => setSheet('notices'))}
+                  {menuTile('Ara', SearchIcon, () => {
+                    setSheet(null);
+                    setSearching(true);
+                  })}
+                  {menuTile('Kilitle', LockIcon, lock)}
+                </>
+              )}
+            </ul>
+          </section>
+        ))}
+        <div className="flex items-center justify-between gap-3 border-t border-ink-700 pt-3">
+          <span>Açık / koyu görünüm</span>
           <ThemeToggle className="icon-btn h-11 w-11" />
-          <button className="btn-ghost min-h-11" onClick={lock}>Kilitle</button>
         </div>
-        {Object.values(ITEMS).map(item=><button key={item.key} className="flex min-h-12 items-center gap-3 border-b border-ink-700 text-left" onClick={()=>sheetGo(item.route)}><item.icon size={18}/>{item.label}</button>)}
-        <button className="min-h-12 border-b border-ink-700 text-left" onClick={()=>setSheet('systems')}>Sistemler</button>
-        <label className="flex min-h-12 items-center justify-between gap-3">
-          Sade ana ekran
-          <input type="checkbox" className="h-5 w-5 accent-accent" checked={homeStyle === 'simple'} onChange={(e) => setHomeStyle(e.target.checked ? 'simple' : 'full')} />
-        </label>
       </div>
     </Sheet>
-      <Sheet open={sheet === 'systems'} onClose={() => setSheet(null)} title="Sistemler">
+      <Sheet open={sheet === 'systems'} onClose={() => closeSheet('systems')} title="Sistemler">
         <p className="-mt-1 mb-3 text-xs text-fg-faint">Bir sistemi 3B vücutta aç: organları ve yapıları vurgulanır.</p>
         <ul className="grid grid-cols-2 gap-2" data-testid="systems-sheet">
           {MENU_SYSTEMS.map((id) => {
@@ -363,7 +369,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           <MicroscopeIcon size={16} /> Anatomi Laboratuvarı
         </button>
       </Sheet>
-      <Sheet open={sheet === 'notices'} onClose={() => setSheet(null)} title="Bildirimler">
+      <Sheet open={sheet === 'notices'} onClose={() => closeSheet('notices')} title="Bildirimler">
         {sheet === 'notices' && <Notices onGo={sheetGo} />}
       </Sheet>
       <SearchSheet open={searching} onClose={() => setSearching(false)} />

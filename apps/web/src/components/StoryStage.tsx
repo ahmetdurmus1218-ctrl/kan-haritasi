@@ -6,8 +6,9 @@
 import { type ComponentType, type LazyExoticComponent, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { CameraControls, type CameraControlsImpl } from '@react-three/drei';
-import type { PerspectiveCamera } from 'three';
+import { Box3, type PerspectiveCamera } from 'three';
 import type { StoryScene, StorySceneId } from '@kh/analysis';
+import { MotionDpr, sceneDpr, sceneEvents } from '../explore/perf';
 import { BodyScene } from '../anatomy/BodyScene';
 import type { StructureHighlight } from '../anatomy/highlight';
 import { type BodyModel, webglAvailable } from '../anatomy/models';
@@ -33,6 +34,7 @@ const SCENES: Record<StorySceneId, LazyExoticComponent<ComponentType<InsideScene
 
 const WIDE = new Set(['bones', 'skin', 'skeletal-muscle', 'joints', 'blood', 'vessels', 'nerves']);
 const EMPTY = new Set<string>();
+const NO_LIGHT = new Map<string, StructureHighlight>();
 const NO_PARAMS = {};
 const noop = () => undefined;
 
@@ -44,7 +46,7 @@ function OnResize({ run }: { run: () => void }) {
   return null;
 }
 
-export type StoryView = { kind: 'all' } | { kind: 'organ'; structure: string } | { kind: 'scene'; structure: string; scene: StoryScene };
+export type StoryView = { kind: 'all' } | { kind: 'organ'; structure: string; parts?: string[]; levels?: string[]; names?: string[]; side?: 'left' | 'right' } | { kind: 'scene'; structure: string; scene: StoryScene };
 
 export default function StoryStage({ view, body, highlights, label }: { view: StoryView; body: BodyModel; highlights: Map<string, StructureHighlight>; label: string }) {
   const theme = useResolvedTheme();
@@ -58,7 +60,34 @@ export default function StoryStage({ view, body, highlights, label }: { view: St
   const models = useModels(body, structure === 'skeletal-muscle', wanted);
   const parts = useMemo(() => [...models.parts, ...models.schematic], [models.parts, models.schematic]);
   const boxes = useMemo(() => structureBoxes(parts), [parts]);
-  const box = structure ? boxes.get(structure) : undefined;
+  // Rapordaki yer: bölüm (ör. sağ akciğer alt lobu), taraf (kişinin solu +x) ya da omur seviyesi ("L4–L5": iki omur ve aradaki disk)
+  const spot = view.kind === 'organ' && (view.parts || view.levels || view.names || view.side) ? view : null;
+  const focusParts = useMemo(() => {
+    if (!spot) return null;
+    const own = models.parts.filter((p) => p.structure === spot.structure);
+    let pick = spot.parts ? own.filter((p) => p.label && spot.parts!.includes(p.label)) : own;
+    if (!pick.length) pick = own;
+    if (spot.names) {
+      const named = pick.filter((p) => spot.names!.some((x) => p.element?.tr?.toLocaleLowerCase('tr').includes(x)));
+      if (named.length) pick = named;
+    }
+    if (spot.levels) {
+      const tags = spot.levels.flatMap((l) => (l.length === 1 ? [`(${l}`] : l.includes('–') ? [`(${l})`, ...l.split('–').map((x) => `(${x})`)] : [`(${l})`]));
+      pick = pick.filter((p) => tags.some((x) => p.element?.tr?.includes(x)));
+    }
+    if (spot.side) {
+      const half = pick.filter((p) => (spot.side === 'left' ? p.box.min.x + p.box.max.x > 0.02 : p.box.min.x + p.box.max.x < -0.02));
+      if (half.length) pick = half;
+    }
+    return pick.length && pick.length < own.length ? new Set(pick.map((p) => p.id)) : null;
+  }, [spot, models.parts]);
+  const box = useMemo(() => {
+    const whole = structure ? boxes.get(structure) : undefined;
+    if (!whole || !focusParts) return whole;
+    const b = new Box3();
+    for (const p of models.parts) if (focusParts.has(p.id)) b.union(p.box);
+    return b;
+  }, [structure, boxes, focusParts, models.parts]);
   // Özette yalnız konuların organları öne çıkar, vücudun geri kalanı saydam kalır (iskelet gibi her yere yayılan yapı tek başına odak olmaz)
   const focus = useMemo(() => {
     if (structure) return new Set([structure]);
@@ -81,7 +110,7 @@ export default function StoryStage({ view, body, highlights, label }: { view: St
       controls.minDistance = 0.04;
       controls.maxDistance = 7;
       if (structure && !box) return;
-      const shot = structure && box ? frameBox(box, ORGANS[structure]?.view ?? [0, 5], cam, 1.15, 0.03) : overviewShot(cam);
+      const shot = structure && box ? frameBox(box, ORGANS[structure]?.view ?? [0, 5], cam, focusParts ? (view.kind === 'organ' && view.levels ? 1.9 : 1.6) : 1.15, 0.03) : overviewShot(cam);
       // Hücre sahnesinin ölçeği vücudunkinden ayrıdır: oradan uçulmaz, organın biraz gerisine konup yaklaşılır
       if (inScene.current) {
         inScene.current = false;
@@ -90,7 +119,7 @@ export default function StoryStage({ view, body, highlights, label }: { view: St
       }
       void applyShot(controls, shot, animate && !reduced);
     },
-    [controls, structure, box, Scene, reduced],
+    [controls, structure, box, focusParts, view, Scene, reduced],
   );
   useEffect(() => frame(true), [frame]);
 
@@ -98,11 +127,12 @@ export default function StoryStage({ view, body, highlights, label }: { view: St
     return <p className="flex h-full items-center justify-center p-6 text-center text-sm text-fg-muted" data-testid="story-stage" data-ready="true">Bu cihazda 3B görüntü açılamadı; anlatım aşağıda aynen sürüyor.</p>;
   const ready = Scene ? true : models.done || !!box;
   return (
-    <div className="kh-stage relative h-full w-full" data-testid="story-stage" data-view={view.kind} data-structure={structure ?? ''} data-scene={view.kind === 'scene' ? view.scene.id : ''} data-ready={ready ? 'true' : 'false'}>
+    <div className="kh-stage relative h-full w-full" data-testid="story-stage" data-view={view.kind} data-structure={structure ?? ''} data-lit={focusParts ? focusParts.size : 0} data-scene={view.kind === 'scene' ? view.scene.id : ''} data-ready={ready ? 'true' : 'false'}>
       <Canvas
         className="!absolute inset-0 touch-none"
         frameloop="demand"
-        dpr={[1, 1.75]}
+        dpr={sceneDpr()}
+        events={sceneEvents}
         gl={{ antialias: true, alpha: true, localClippingEnabled: true }}
         camera={{ fov: 35, near: 0.01, far: 60, position: [0, 0.1, 3.6] }}
         onCreated={({ gl, camera: c }) => {
@@ -116,16 +146,19 @@ export default function StoryStage({ view, body, highlights, label }: { view: St
         aria-label={label}
       >
         <SceneThemeContext.Provider value={theme}>
+          <MotionDpr />
           <BodyScene
             parts={models.parts}
             schematic={models.schematic}
             visible={!Scene}
             isVisible={(s) => inBody(s, body) && (s === structure || (s !== 'skeletal-muscle' && s !== 'joints'))}
-            highlights={highlights}
+            highlights={focusParts ? NO_LIGHT : highlights}
             focus={focus}
-            focusParts={null}
+            focusParts={focusParts}
+            {...(focusParts ? { partTint: '#f0a020' } : {})}
+            dim={view.kind === 'all' ? 0.04 : 0}
             skinMode={structure === 'skin' ? 'solid' : 'xray'}
-            accent={theme === 'light' ? '#0a7d95' : '#37d6c4'}
+            accent={focusParts ? '#e08a00' : theme === 'light' ? '#0a7d95' : '#37d6c4'}
             reducedMotion={reduced}
             onPick={noop}
             onHover={noop}
