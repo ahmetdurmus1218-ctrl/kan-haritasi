@@ -83,10 +83,13 @@ export const IDENTITY = new Matrix4();
 export function useMerged(groups: MergeGroup[]): ReadonlyMap<string, BufferGeometry> {
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const todo = groups.filter((g) => !cache.has(g.key));
+    // En çok parçalı grup önce: çizim sayısını en çok o düşürür
+    const todo = groups.filter((g) => !cache.has(g.key)).sort((a, b) => b.parts.length - a.parts.length);
     if (!todo.length) return;
     let timer = 0;
     let job: Generator<void, BufferGeometry> | null = null;
+    let shown = performance.now();
+    let fresh = false;
     const work = () => {
       const end = performance.now() + 7;
       while (performance.now() < end) {
@@ -101,7 +104,14 @@ export function useMerged(groups: MergeGroup[]): ReadonlyMap<string, BufferGeome
           cache.set(g.key, r.value);
           todo.shift();
           job = null;
+          fresh = true;
         }
+      }
+      // Hazır olanlar, hepsinin bitmesini beklemeden kullanılır
+      if (fresh && performance.now() - shown > 400) {
+        shown = performance.now();
+        fresh = false;
+        setTick((t) => t + 1);
       }
       timer = window.setTimeout(work, 4);
     };

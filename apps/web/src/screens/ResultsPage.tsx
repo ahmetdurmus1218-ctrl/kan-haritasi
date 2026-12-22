@@ -332,7 +332,7 @@ function VerifyList({ series }: { series: TestSeries[] }) {
           const r = s.latest.result;
           return (
             <li key={s.test.key} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <span className="font-medium text-fg">{s.test.nameTr}</span> <span className="tabular-nums text-fg-muted">{display(s)}</span>
                 <span className="block text-[11px] text-fg-faint">{verificationIssues(r).map((i) => ISSUE_TEXT[i]).join(' ')}</span>
               </span>

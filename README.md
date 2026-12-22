@@ -390,6 +390,7 @@ Olmayan veya bağlanmamış her şey arayüzde açıkça yazar: harici yapay zek
 - **Uçtan uca (gerçek Chromium, CI'da her gönderimde):**
   - `tests/e2e/smoke.py`: kasa, belgeler, görüntüleyici, indirme, silme, kilit.
   - `tests/e2e/flow.py`: PDF ve fotoğraf okuma, onay, sonuçlar, renk kabulü (90/91: yüksek LDL adı ve değeri aynı tonda, düşük ferritin mavi, normal glukoz nötr; pankreas sayfasında trigliserid adı/değeri/▲ aynı tonda), vücutta göster, simülasyon, nesne seçimi, Esc ile dönüş.
+  - `tests/e2e/perf.py`: vücut ↔ organ geçişinde kare başına çizim sayısı (birleşik ağlar; sınır 450, birleştirme yokken ~1200).
   - `tests/e2e/imagestory.py`: MR/BT raporunun anlatımı — bel, göğüs (acil ifade), beyin: konu, ışıklı parça, alıntı, ölçü, doktor sayfası.
   - `tests/e2e/story.py`: Bana anlat — onay → özet → her konunun 3 adımı → doktor sayfası; ses, kaydırma, acil değer (`KH_CRITICAL=1`), telefon/küçük/yatay/masaüstü (`KH_VIEW`).
   - `tests/e2e/data.py`: zaman çizelgesi, şifreli yedek → yeni kasaya geri yükleme, ZIP doğrulaması.

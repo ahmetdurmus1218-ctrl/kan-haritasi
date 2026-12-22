@@ -185,7 +185,7 @@ with sync_playwright() as p:
 
     # ------------------------------------------------------------------ 52: model yok, normal fizyoloji çalışır
     page.goto(URL + "#/gizlilik")
-    caps = page.locator("details", has_text="Bu cihazda neler yapılabiliyor?")
+    caps = page.locator("details", has_text="Bu cihazda neler yapılabiliyor?").last
     caps.locator("summary").click()
     ct = caps.inner_text()
     check("Endoskopi" in ct and "OCT" in ct and "DEXA" in ct and "Anjiyografi" in ct, "33: modalite listesi OCT, DEXA, anjiyografi, PET/BT dahil")

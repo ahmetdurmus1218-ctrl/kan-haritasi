@@ -154,8 +154,10 @@ with sync_playwright() as p:
     page.goto(URL + "#/")
     page.get_by_test_id("home").wait_for()
     check(page.get_by_test_id("open-story").count() == 1, "ana ekranda 'Bana anlat' var")
-    u = page.get_by_test_id("home-urgent-report")
-    check(u.count() == 1 and "bekletilmemesi" in u.inner_text(), "ana ekran: acil ifade taşıyan rapor söyleniyor")
+    # Telefonda ayrı kutu, masaüstünde "Vücut özeti" maddesi
+    u = page.get_by_text("raporunda bekletilmemesi gereken bir ifade var")
+    u.first.wait_for()
+    check(u.count() == 1 and u.first.is_visible(), "ana ekran: acil ifade taşıyan rapor söyleniyor")
     page.goto(URL + "#/sonuclar")
     page.get_by_test_id("open-story").click()
     page.get_by_test_id("story").wait_for()

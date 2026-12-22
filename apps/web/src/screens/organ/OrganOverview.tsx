@@ -104,7 +104,7 @@ export function OrganOverview({ v, model }: { v: OrganView; model: HealthModel |
   return (
     <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-ghost min-h-[40px] px-2.5 text-xs" onClick={() => (history.length > 1 ? history.back() : go({ name: 'mybody' }))}>
+        <button type="button" className="max-md:hidden btn-ghost min-h-[40px] px-2.5 text-xs" onClick={() => (history.length > 1 ? history.back() : go({ name: 'mybody' }))}>
           <ChevronLeftIcon size={14} /> Geri
         </button>
         <Breadcrumb organId={v.node.id} />
