@@ -129,10 +129,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-        if: always()
+        if: ${{ !cancelled() }}
       - run: pnpm build
-        if: always()
-      - if: always()
+        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
         run: |
           pip install playwright reportlab
           python -m playwright install chromium
@@ -143,7 +143,7 @@ jobs:
           python tests/e2e/simple.py
           python tests/e2e/interior.py shots
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: screenshots
           path: shots/

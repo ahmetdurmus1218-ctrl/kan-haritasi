@@ -153,7 +153,9 @@ with sync_playwright() as p:
     check(a.get("scene") == "ic:large-intestine:duvar", "Kolon duvarı")
     verify_mesh("wall")
     for step, mesh in [(3, "duct"), (4, "islet")]:
-        goto_interior(page, URL, "pancreas", step)
+        a = goto_interior(page, URL, "pancreas", step)
+        if a.get("section"):
+            schematic(page)
         verify_mesh(mesh)
     a = goto_interior(page, URL, "large-intestine")
     seen = [a.get("stage")]
